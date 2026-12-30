@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feat/qr-printing-platform]
+    branches: [feat/qr-printing-platform, feat/platform-admin-console]
 
 permissions:
   contents: read
@@ -28,7 +28,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check Supabase Edge Functions with Deno
-        run: deno check --no-lock supabase/functions/print-control/index.ts supabase/functions/print-cleanup/index.ts
+        run: deno check --no-lock supabase/functions/print-control/index.ts supabase/functions/print-cleanup/index.ts supabase/functions/admin-control/index.ts
       - name: Windows agent and retention worker syntax validation
         run: node --check agent/windows-agent.mjs && node --check workers/retention.js
       - name: Production build
@@ -133,7 +133,7 @@ jobs:
         run: npx wrangler deploy --dry-run && npx wrangler deploy --dry-run --config wrangler-retention.jsonc
 
   deploy-dedicated-worker:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/qr-printing-platform'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/feat/qr-printing-platform' || github.ref == 'refs/heads/feat/platform-admin-console')
     needs: [validate, windows-print-engine, windows-installer, cloudflare-worker-build]
     runs-on: ubuntu-latest
     env:
