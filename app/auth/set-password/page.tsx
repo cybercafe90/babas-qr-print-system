@@ -69,7 +69,7 @@ export default function SetPasswordPage() {
   return <section className="panel" style={{maxWidth:480,margin:"0 auto"}}>
     <div className="eyebrow">Secure account setup</div>
     <h1 className="page-title">Create your password</h1>
-    <p className="muted">Your invitation is verified through your secure email link. Create a password that only you know.</p>
+    <p className="muted">Your secure invitation or password-reset email is verified. Create a password that only you know.</p>
     {email && <p className="small">Invited account: <strong>{email}</strong></p>}
     {!ready && !error && <p className="notice">Verifying your invitation…</p>}
     {ready && <form onSubmit={submit}>
