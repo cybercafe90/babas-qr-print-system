@@ -5,7 +5,6 @@
   "compatibility_date": "2026-12-30",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
-  "routes": [{ "pattern": "print.babacybercafe.in", "custom_domain": true }],
   "upload_source_maps": true,
   "assets": {
     "directory": ".open-next/assets",
