@@ -1,52 +1,59 @@
 # Implementation status
 
-## Development branch
+## Current deployment boundary
 
-All work is committed to `feat/qr-printing-platform`. PR #1 remains a draft against `main`.
+- The dedicated QR project uses Supabase project `fmiqysvprfjasdonvvlh` and Cloudflare account `7581a73fca8b6e8ab005c7696112f479`.
+- The existing `babacybercafe.in` website, its production Supabase project, Pages project and Worker `cybercafe12` remain untouched.
+- PR #1 remains a draft. No merge to `main` has occurred.
 
-- Next.js App Router customer QR upload, private status tracking, shop login/dashboard, owner pricing, UPI/UTR and cash workflows.
-- Supabase backend uses a dedicated project in ap-south-1. The existing BABA public website and its production Supabase project are separate.
+## Application and print engine
+
+- Next.js App Router customer QR upload, private status tracking, shop login/dashboard, owner pricing, manual UPI/UTR and cash workflows are implemented on `feat/qr-printing-platform`.
 - The Windows print engine is a self-contained .NET 8 win-x64 executable. It renders PDF/JPG/PNG internally and submits jobs to the Windows spooler.
-- The Windows installer pipeline bundles the engine, a checksum-verified Node.js 22 runtime, and the Node-based agent into one BABA setup executable. The installer and engine were successfully built in GitHub Actions run 52684745176.
-- The setup wizard discovers installed Windows printers and encrypts the 64-character agent token with Windows DPAPI for the current Windows user. The agent starts in that user's interactive session at sign-in; it is not a Windows service.
-- Manual duplex uses an operator prompt between front and reverse passes. The actual Brother DCP-T226 reload orientation has not yet been physically tested.
-- Cloudflare Workers deployment configuration uses OpenNext for the existing Next.js 15 application. A CI-only build and Wrangler dry-run are being added; no Worker has been deployed.
-- Customer print payments use manual UPI/UTR verification or cash. Existing Razorpay credentials remain reserved for shop-owner subscriptions and are not used for customer print jobs.
-- Admin route remains disabled until platform-admin RBAC is implemented and verified.
+- The Windows installer pipeline bundles the engine, Node.js 22 runtime and Node-based agent. The setup wizard discovers installed printers and encrypts the agent token with Windows DPAPI for the current Windows user.
+- The agent runs in the interactive Windows user session, not as a Windows service.
+- Manual duplex requires an operator prompt. Brother DCP-T226 reload orientation has not been physically tested.
+- The admin route intentionally remains disabled until platform-admin RBAC is implemented and verified.
 
-## Dedicated Supabase environment — observed state
+## Dedicated Supabase state
 
-- Project `babas-printing-system` is active and healthy in `ap-south-1`.
-- Eight public application tables have RLS enabled.
-- The `print-documents` storage bucket is private. Authenticated shop members can read documents for their shop; shop admins can delete their shop's documents.
-- The deployed `print-control` Edge Function is version 11 with `verify_jwt=false`; the function performs explicit user-token verification for staff actions, private status-token checks for customer actions, and device-token checks for agent actions. This deployed function is older than the current branch source.
-- Fifteen migrations are currently recorded in the dedicated database. Their original SQL source files are missing from the repository; a read-only provenance and recovery report is in `docs/database-recovery.md`. Do not invent the original files or replay migrations to repair repository history.
-- The four newer branch migrations for UPI verification/unique UTR, invited-owner shop creation, retention tracking and one-default-printer enforcement are not applied. The currently deployed shop-creation function still lacks the trusted invitation-claim check; public shop onboarding must remain disabled until the invited-owner migration is reviewed and applied.
-- No scheduled document-retention cleanup is configured. Expired documents are therefore not yet guaranteed to be automatically deleted.
-- The live project currently has no shop records; the first owner/shop onboarding cannot complete until the invited-owner migration is applied and the first owner is provisioned.
+- Project is active in `ap-south-1`.
+- Eight public application tables have RLS enabled; `print-documents` is private.
+- Twenty migrations are recorded in the dedicated database. The latest five branch migration files now match the applied ledger versions:
+  - `20261230052658_verify_upi_payment.sql`
+  - `20261230052702_restrict_shop_creation_to_invited_owners.sql`
+  - `20261230052705_document_retention_tracking.sql`
+  - `20261230052708_one_default_printer_per_shop.sql`
+  - `20261230053411_secure_retention_worker_auth.sql`
+- The original first 15 migration SQL source files remain missing from Git history. `docs/database-recovery.md` documents this; do not fabricate them or replay them against the live project. A reviewed reconstructed baseline is still needed for fresh-environment reproducibility.
+- `print-control` is deployed as version 12 with `verify_jwt=false`; it performs explicit token checks for staff, customers and printer agents.
+- `print-cleanup` is deployed as version 2 with `verify_jwt=false`. It checks a random 64-character credential against a Supabase Vault secret through a service-role-only SQL function. The secret itself remains encrypted in Vault.
+- The cleanup function skips documents belonging to jobs currently in `printing`, to avoid removing a file while a printer agent is processing it.
+- There are currently zero Auth users, zero shops and zero print jobs. The first owner must be invited and provisioned before the pilot can operate.
 
-## CI status
+## Dedicated Cloudflare state
 
-- Windows print-engine compilation: passed.
-- Single-file Windows installer compilation and artifact upload: passed in run 52680857055.
-- Next.js typecheck, Deno Edge Function typecheck and production build: passed in run 52680857055.
-- Cloudflare OpenNext build and both Wrangler dry-runs: passed in run 52684745176.
+- Existing Worker `cybercafe12` was not changed.
+- Worker `baba-print-retention` has been uploaded with the Supabase URL and public publishable key. Its secret binding `PRINT_CLEANUP_SECRET` has not yet been configured, and its hourly Cron Trigger has intentionally not been enabled until that secret is installed.
+- Worker `babas-qr-print-system` exists as an isolated 503 deployment-pending stub with no public route.
+- `print.babacybercafe.in` has no DNS record or Worker custom domain yet.
+- `wrangler.jsonc` deploys only the named QR Worker and keeps `workers_dev=false`. Custom-domain attachment will be performed separately after the real application deployment.
 
-## Remaining release blockers
+## CI and release status
 
-1. Recover a reproducible database baseline for fresh environments from a complete schema, policy, function, grant and storage export; validate it on a disposable project. See `docs/database-recovery.md`.
-2. Review the current branch Edge Function source, deploy it to the dedicated printing project, and verify every customer, staff and agent action end-to-end.
-3. Apply the invited-owner and UPI-verification migrations to the dedicated project only after a reviewed migration plan and explicit deployment approval.
-4. Provision the first owner through trusted server-side `app_metadata.shop_owner_invited=true`; never accept this claim from browser-controlled user metadata.
-5. Implement and schedule document retention cleanup, including cancellation of abandoned jobs, storage deletion, and audit records.
-6. Complete platform-admin RBAC using a server-controlled role source.
-7. Complete a tenant-isolation, storage-policy, UTR-uniqueness and payment-state acceptance test suite.
-8. Add safe recovery for interrupted print jobs without silently duplicating paper output.
-9. Physically test the installer on the Windows 11 shop PC and Brother DCP-T226: A4 B/W, colour, copies, manual duplex/reload orientation, offline recovery, restart recovery and temporary-file cleanup.
-10. Verify and package complete third-party license notices for the resolved PDFium and Node.js binaries. The current notice file is only an inventory, not the complete license texts.
-11. Code-sign the Windows installer before broad public distribution; the current CI artifact is unsigned and may trigger Windows SmartScreen warnings.
-12. Complete pilot acceptance with ten Android devices and one shop before public multi-tenant onboarding.
+- The latest full validation includes Next.js typecheck/build, Deno Edge Function checks, Windows print-engine compilation, installer build, OpenNext Cloudflare build and Wrangler dry-runs.
+- The deploy job currently fails because GitHub Actions does not have the repository secret `CLOUDFLARE_API_TOKEN`. Exact setup instructions are in `docs/deployment.md`.
+- The deployment token should be scoped to the existing Worker `babas-qr-print-system` with the **Editor** role under **Specified Workers**. It must not have broad access to `cybercafe12`.
+- The public subdomain, first shop owner, retention secret/Cron and physical printer pilot remain release blockers.
 
-## Deployment boundary
+## Required final acceptance
 
-No merge to `main`, production website change, Cloudflare Worker deployment, DNS/custom-domain change, Supabase Edge Function deployment, or application of pending database migrations has been performed. The existing `babacybercafe` Cloudflare Pages project and existing production Supabase project remain untouched.
+1. Add the scoped GitHub Actions Cloudflare token and rerun the failed deploy job.
+2. Verify the deployed application Worker, then attach `print.babacybercafe.in` as its custom domain and verify TLS/DNS.
+3. Add the Vault-generated `PRINT_CLEANUP_SECRET` to `baba-print-retention`; only then enable its hourly Cron Trigger.
+4. Invite the first owner with trusted `app_metadata.shop_owner_invited=true`; never use browser-controlled `user_metadata`.
+5. Create BABA'S CYBER CAFE with manual/staff-approved printing, then configure shop-specific prices and UPI details.
+6. Run tenant-isolation, upload, UTR uniqueness, cash verification, private storage, retention and duplicate-print tests.
+7. Install the Windows agent and physically test Brother DCP-T226 A4 B/W, colour, copies, manual duplex, offline recovery, restart recovery and temporary-file cleanup.
+8. Complete one-shop / ten-Android-phone pilot acceptance before enabling broad multi-tenant onboarding.
+9. Complete the missing historical migration baseline, full third-party license texts and installer code-signing before general public distribution.
