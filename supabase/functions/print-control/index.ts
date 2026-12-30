@@ -1,16 +1,17 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { PDFDocument } from "https://esm.sh/pdf-lib@1.17.1";
 
-const ALLOWED_ORIGIN = "https://print.babacybercafe.in";
+const DEFAULT_ALLOWED_ORIGINS = ["https://print.babacybercafe.in"];
+const allowedOrigins = new Set(
+  (Deno.env.get("PRINT_ALLOWED_ORIGINS") || DEFAULT_ALLOWED_ORIGINS.join(","))
+    .split(",").map(value => value.trim()).filter(Boolean)
+);
 const corsFor = (origin: string | null) => ({
-  "Access-Control-Allow-Origin": origin === ALLOWED_ORIGIN ? ALLOWED_ORIGIN : "null",
+  "Access-Control-Allow-Origin": origin && allowedOrigins.has(origin) ? origin : "null",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-agent-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
 });
-const cors = corsFor(ALLOWED_ORIGIN);
-const json = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
 async function sha256(value: string) {
   return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
@@ -33,6 +34,8 @@ async function authenticatedUser(req: Request) {
 
 Deno.serve(async (req) => {
   const requestCors = corsFor(req.headers.get("Origin"));
+  const json = (data: unknown, status = 200) =>
+    new Response(JSON.stringify(data), { status, headers: { ...requestCors, "Content-Type": "application/json" } });
   if (req.method === "OPTIONS") return new Response("ok", { headers: requestCors });
   if (req.method !== "POST") return new Response(JSON.stringify({ error: "POST required" }), { status: 405, headers: { ...requestCors, "Content-Type": "application/json" } });
   const declaredLength = Number(req.headers.get("Content-Length") || 0);
