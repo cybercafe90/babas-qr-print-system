@@ -54,10 +54,10 @@ No deployment, custom-domain attachment, DNS change, production merge, or change
 
 ## Known remaining work
 
-- Add and verify UPI/UTR submission and shop-side verification.
-- Finish staff controls for cash confirmation, manual queueing, and printer registration.
+- Deploy and test the committed UPI/UTR submission and shop-side verification source plus SQL migration.
+- Finish printer registration UI, agent token provisioning, and job recovery controls.
 - Implement and test platform-admin RBAC.
-- Review the customer finalize endpoint so only the holder of the customer status token can finalize a job.
+- Apply the customer status-token requirement in the deployed Edge Function and verify it end-to-end.
 - Verify all storage policies and scheduled retention deletion.
 - Finish Windows agent packaging, retry/recovery behaviour and actual Brother DCP-T226 tests.
 - Add automated tests, run a clean install/build, and fix all compile/runtime errors.
