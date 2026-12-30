@@ -185,7 +185,7 @@ export default function CustomerPrintForm({ shopSlug }: { shopSlug: string }) {
           <div className="field"><label htmlFor="customer-phone">Phone (optional)</label><input id="customer-phone" value={phone} maxLength={16} onChange={(e)=>setPhone(e.target.value)} inputMode="tel" autoComplete="tel" /></div>
         </div>
         <div className="row-fields">
-          <div className="field"><label htmlFor="paper">Paper size</label><select id="paper" value={paper} onChange={(e)=>setPaper(e.target.value)}><option value="A4">A4</option><option value="A3">A3</option><option value="A5">A5</option><option value="PHOTO">Photo</option></select></div>
+          <div className="field"><label htmlFor="paper">Paper size</label><select id="paper" value={paper} onChange={(e)=>setPaper(e.target.value)}><option value="A4">A4</option></select></div>
           <div className="field"><label htmlFor="color">Colour</label><select id="color" value={color} onChange={(e)=>setColor(e.target.value)}><option value="bw">Black & white</option><option value="color">Colour</option></select></div>
         </div>
         <div className="row-fields">
