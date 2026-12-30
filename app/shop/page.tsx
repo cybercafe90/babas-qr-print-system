@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { getSupabase, PRINT_CONTROL_URL } from "@/lib/supabase";
 import ShopQr from "@/components/shop-qr";
 import PrinterRegistration from "@/components/printer-registration";
+import ShopSetup from "@/components/shop-setup";
 
 type Shop = {id:string;name:string;slug:string;print_mode:string;is_active:boolean};
 type PrintJob = {id:string;original_filename:string;status:string;total_paise:number;page_count:number|null;created_at:string};
@@ -86,7 +87,7 @@ export default function ShopDashboard() {
 
   return <section>
     <div className="eyebrow">Shop operations</div><h1 className="page-title">Shop dashboard</h1><p className="muted">{email}</p>
-    {loading?<div className="panel">Loading shop data…</div>:error?<div className="notice">{error}</div>:<>
+    {loading?<div className="panel">Loading shop data…</div>:shops.length===0&&error.startsWith("No shop is assigned")?<ShopSetup />:error?<div className="notice">{error}</div>:<>
       {shops.length>1&&<div className="field"><label htmlFor="shop-select">Select shop</label><select id="shop-select" value={activeShop?.id??""} onChange={async e=>{const selected=shops.find(s=>s.id===e.target.value)??null;setActiveShop(selected);if(selected)await loadJobs(selected.id);}}>{shops.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>}
       {activeShop&&<div className="panel" style={{marginBottom:18}}>
         <h2>{activeShop.name}</h2><p className="muted">QR address: /s/{activeShop.slug} · Mode: {activeShop.print_mode} · {activeShop.is_active?"Active":"Inactive"}</p>
