@@ -10,7 +10,7 @@ Last reviewed: 2026-12-30 — audit and reliability pass
 - Public hostname: `https://print.babacybercafe.in`.
 - The existing `babacybercafe.in` website, production Supabase project, Pages project and Worker `cybercafe12` have not been modified.
 - QR changes remain on `feat/website-controlled-printer-pairing`; PR #3 is not merged to `main`.
-- The latest fully confirmed app Worker deployment was GitHub Actions run #248. The subsequent agent-heartbeat and retention-recovery commits require the newest CI deploy job to finish before they are considered live.
+- The latest audit code is validated and deployed by GitHub Actions run #261. All validation, Windows print engine, installer build, pilot release publication and dedicated Worker deployment jobs succeeded.
 
 ## Live service state
 
@@ -30,7 +30,7 @@ Last reviewed: 2026-12-30 — audit and reliability pass
 - A shop-suspension test confirmed that the printer queue-claim function rejects a suspended shop. The normal active-shop/no-job claim test also passed.
 - The pairing-code consumer locks the one-time code, updates only an active device and consumes the code only after successful pairing.
 - The remaining four SECURITY DEFINER warnings are intentional authenticated business RPCs: cash confirmation, UPI verification, manual queueing and invite-only shop creation. Each performs identity and shop-role/invitation checks.
-- Two no-policy notices are intentional for service-role-only pairing-code and hashed-IP rate-limit tables. Seven unused-index notices are retained for the low-volume pilot.
+- Two no-policy notices are intentional for service-role-only pairing-code and hashed-IP rate-limit tables. Six unused-index notices are retained for the low-volume pilot.
 - Supabase Auth leaked-password protection is still disabled. Enable it in the dedicated project's Authentication security settings; this could not be changed through the connected project tools.
 
 ## Current pilot data
@@ -54,13 +54,12 @@ Last reviewed: 2026-12-30 — audit and reliability pass
 
 ## Remaining acceptance work
 
-1. Confirm the latest GitHub Actions validation, installer publish and dedicated Worker deploy jobs all succeed.
-2. Install the latest Windows installer, register the same PC/printer again to issue a fresh code, pair the Brother DCP-T226 and start the agent.
-3. Wait for **Agent connected**, then test A4 B/W, colour, copies, manual duplex, reconnect and failure recovery on physical paper.
-4. Enable Supabase leaked-password protection.
-5. Include complete third-party license texts and checksums in the public installer release; the current notice file is an inventory, not the complete license bundle.
-6. Code-sign the Windows installer before broad distribution. The pilot installer is unsigned and may trigger SmartScreen.
-7. Shop-owner Razorpay subscription checkout and signed webhook processing are not implemented yet. The admin subscriptions page is currently a registry only; do not collect subscription payments until that flow is built and tested.
-8. Reconstruct and validate a clean-environment database baseline because the first 15 historical migration files are missing.
+1. Install the latest Windows installer, register the same PC/printer again to issue a fresh code, pair the Brother DCP-T226 and start the agent.
+2. Wait for **Agent connected**, then test A4 B/W, colour, copies, manual duplex, reconnect and failure recovery on physical paper.
+3. Enable Supabase leaked-password protection.
+4. Include complete third-party license texts and checksums in the public installer release; the current notice file is an inventory, not the complete license bundle.
+5. Code-sign the Windows installer before broad distribution. The pilot installer is unsigned and may trigger SmartScreen.
+6. Shop-owner Razorpay subscription checkout and signed webhook processing are not implemented yet. The admin subscriptions page is currently a registry only; do not collect subscription payments until that flow is built and tested.
+7. Reconstruct and validate a clean-environment database baseline because the first 15 historical migration files are missing.
 
 No production merge or modification to the existing main website is authorized by this status document.

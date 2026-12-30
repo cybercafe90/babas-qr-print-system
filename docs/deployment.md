@@ -11,7 +11,7 @@ The GitHub Actions Cloudflare credential is already configured and scoped to the
 - The custom domain is attached to the dedicated Worker.
 - Dedicated Supabase Edge Functions: `print-control` v17, `admin-control` v2 and `print-cleanup` v3.
 - The retention Worker `baba-print-retention` has an hourly Cron Trigger (`17 * * * *`). Its scheduled calls returned HTTP 200 in Supabase logs on 2026-12-30.
-- The latest fully confirmed app Worker deployment is recorded in GitHub Actions run #248. Check the newest `deploy-dedicated-worker` job before announcing any later frontend/agent release as live.
+- The latest audit release is confirmed deployed by GitHub Actions run #261. Validation, Windows installer build, pilot release publication and dedicated Worker deployment all succeeded.
 - The pilot installer is published through the `qr-printing-pilot` release tag.
 
 ## Secrets
