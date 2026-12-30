@@ -75,10 +75,28 @@ async function processJob(job) {
     if (bytes.length < 1 || bytes.length > 20 * 1024 * 1024) throw new Error("Downloaded document size is invalid.");
     await writeFile(filePath, bytes, { flag: "wx" });
 
-    const settings = ["fit"];
+    const capabilities = job.printer_capabilities && typeof job.printer_capabilities === "object"
+      ? job.printer_capabilities
+      : {};
+    const supportedPaperSizes = Array.isArray(capabilities.paper_sizes)
+      ? capabilities.paper_sizes.map(value => String(value).toUpperCase())
+      : ["A4"];
+    const paper = String(job.paper_size || "A4").toUpperCase();
+    if (!supportedPaperSizes.includes(paper)) {
+      throw new Error(`This printer is not configured for ${paper} paper. Ask the shop owner to update printer capabilities.`);
+    }
+    if (job.color_mode === "color" && capabilities.color !== true) {
+      throw new Error("Colour printing is not enabled for this printer. Ask the shop owner to verify its Windows driver settings.");
+    }
+    if (job.sides === "duplex" && capabilities.duplex_auto !== true) {
+      throw new Error("Automatic duplex is not verified for this printer. The job was not printed; ask the shop to use single-sided printing or enable duplex after testing.");
+    }
+
+    const settings = ["fit", `paper=${paper}`];
+    settings.push(job.color_mode === "color" ? "color" : "monochrome");
+    settings.push(job.sides === "duplex" ? "duplexlong" : "simplex");
     const copies = Math.max(1, Math.min(Number(job.copies || 1), 20));
-    if (copies > 1) settings.push(`${copies}x`);
-    if (job.sides === "duplex") settings.push("duplex");
+    if (copies > 1) settings.push(`${copies}x`, "collate");
     const args = ["-silent", "-print-to", printerName, "-print-settings", settings.join(","), filePath];
     await runPrinter(args);
   } finally {
