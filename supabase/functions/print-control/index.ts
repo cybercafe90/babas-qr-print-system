@@ -73,9 +73,15 @@ Deno.serve(async (req) => {
         .select("id,name,slug,is_active,upi_vpa,upi_payee_name").eq("slug", slug).eq("is_active", true).maybeSingle();
       if (shopError || !shop) return json({ error: "Shop QR is unavailable" }, 404);
       const { data: printer, error: printerError } = await admin.from("printer_devices")
-        .select("id,capabilities,is_default,created_at").eq("shop_id", shop.id).eq("is_active", true)
+        .select("id,capabilities,is_default,created_at,paired_at,last_seen_at").eq("shop_id", shop.id).eq("is_active", true)
         .order("is_default", { ascending: false }).order("created_at", { ascending: true }).limit(1).maybeSingle();
-      if (printerError || !printer) return json({ error: "This shop's printer is not registered or ready yet" }, 409);
+      if (printerError || !printer) return json({ error: "This shop's printer is not registered yet" }, 409);
+      if (!printer.paired_at) return json({ error: "This shop's printer has not been paired with its Windows agent yet." }, 409);
+      const lastHeartbeat = printer.last_seen_at ? Date.parse(printer.last_seen_at) : 0;
+      const heartbeatAge = Date.now() - lastHeartbeat;
+      if (!Number.isFinite(lastHeartbeat) || heartbeatAge > 90_000 || heartbeatAge < -30_000) {
+        return json({ error: "This shop's printer is currently offline. Please try again shortly or contact the shop." }, 409);
+      }
       const capabilities = printer.capabilities && typeof printer.capabilities === "object" ? printer.capabilities : {};
       const supportedPaperSizes = Array.isArray(capabilities.paper_sizes)
         ? capabilities.paper_sizes.map((value: unknown) => String(value).toUpperCase()) : [];
