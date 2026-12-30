@@ -72,6 +72,19 @@ Deno.serve(async (req) => {
       const { data: shop, error: shopError } = await admin.from("shops")
         .select("id,name,slug,is_active,upi_vpa,upi_payee_name").eq("slug", slug).eq("is_active", true).maybeSingle();
       if (shopError || !shop) return json({ error: "Shop QR is unavailable" }, 404);
+      const { data: printer, error: printerError } = await admin.from("printer_devices")
+        .select("id,capabilities,is_default,created_at").eq("shop_id", shop.id).eq("is_active", true)
+        .order("is_default", { ascending: false }).order("created_at", { ascending: true }).limit(1).maybeSingle();
+      if (printerError || !printer) return json({ error: "This shop's printer is not registered or ready yet" }, 409);
+      const capabilities = printer.capabilities && typeof printer.capabilities === "object" ? printer.capabilities : {};
+      const supportedPaperSizes = Array.isArray(capabilities.paper_sizes)
+        ? capabilities.paper_sizes.map((value: unknown) => String(value).toUpperCase()) : [];
+      if (!supportedPaperSizes.includes(paper)) return json({ error: "The shop printer does not support the selected paper size" }, 400);
+      if (color === "color" && capabilities.color !== true) return json({ error: "Colour printing is not enabled by this shop" }, 400);
+      if (sides === "duplex" && !["manual", "automatic"].includes(String(capabilities.duplex_mode))) {
+        return json({ error: "Two-sided printing is not enabled by this shop" }, 400);
+      }
+
       const { data: price, error: priceError } = await admin.from("print_prices")
         .select("price_paise").eq("shop_id", shop.id).eq("paper_size", paper)
         .eq("color_mode", color).eq("sides", sides).maybeSingle();
@@ -90,7 +103,7 @@ Deno.serve(async (req) => {
       const { data: upload, error: uploadError } = await admin.storage.from("print-documents").createSignedUploadUrl(storagePath, { upsert: false });
       if (uploadError || !upload) return json({ error: "Could not prepare secure document upload" }, 500);
       const { data: job, error: insertError } = await admin.from("print_jobs").insert({
-        id: jobId, shop_id: shop.id, customer_name: customerName || null, customer_phone: customerPhone || null,
+        id: jobId, shop_id: shop.id, printer_device_id: printer.id, customer_name: customerName || null, customer_phone: customerPhone || null,
         customer_status_token_hash: statusTokenHash,
         original_filename: filename, storage_path: storagePath, mime_type: mime, page_count: null, copies,
         paper_size: paper, color_mode: color, sides, total_paise: total, status: "uploaded",
