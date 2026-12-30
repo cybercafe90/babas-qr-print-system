@@ -15,10 +15,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: TypeScript validation (Next.js application)
@@ -27,9 +27,9 @@ jobs:
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Type-check Supabase Edge Function with Deno
+      - name: Type-check Supabase Edge Functions with Deno
         run: deno check --no-lock supabase/functions/print-control/index.ts supabase/functions/print-cleanup/index.ts
-      - name: Windows agent syntax validation
+      - name: Windows agent and retention worker syntax validation
         run: node --check agent/windows-agent.mjs && node --check workers/retention.js
       - name: Production build
         run: npm run build
