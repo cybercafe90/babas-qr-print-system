@@ -31,24 +31,25 @@ Deno.serve(async (req) => {
     const heartbeatCutoffMs = now.getTime() - 90 * 1000;
     const { data: staleCandidates, error: staleQueryError } = await admin.from("print_jobs")
       .select("id,printer_device_id").eq("shop_id", shop.id).eq("status", "printing")
-      .lt("updated_at", staleCutoff).limit(100);
+      .lt("updated_at", staleCutoff).order("updated_at", { ascending: true }).limit(100);
     if (staleQueryError) {
       failed++;
     } else if (staleCandidates?.length) {
       const printerIds = [...new Set(staleCandidates.map((job) => job.printer_device_id).filter(Boolean))];
       let printerRows: { id: string; last_seen_at: string | null }[] = [];
+      let printerLookupOk = true;
       if (printerIds.length) {
         const { data, error: printerQueryError } = await admin.from("printer_devices")
           .select("id,last_seen_at").in("id", printerIds);
-        if (printerQueryError) failed++;
+        if (printerQueryError) { failed++; printerLookupOk = false; }
         else printerRows = data || [];
       }
       const heartbeatByPrinter = new Map(printerRows.map((printer) => [printer.id, printer.last_seen_at]));
-      const abandoned = staleCandidates.filter((job) => {
+      const abandoned = printerLookupOk ? staleCandidates.filter((job) => {
         const lastSeen = job.printer_device_id ? heartbeatByPrinter.get(job.printer_device_id) : null;
         const seenAt = lastSeen ? Date.parse(lastSeen) : 0;
         return !Number.isFinite(seenAt) || seenAt < heartbeatCutoffMs;
-      });
+      }) : [];
       if (abandoned.length) {
         const abandonedIds = abandoned.map((job) => job.id);
         const { error: abandonedError } = await admin.from("print_jobs")
