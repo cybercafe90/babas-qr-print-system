@@ -10,7 +10,7 @@ const config = JSON.parse(await readFile(configPath, "utf8"));
 const endpoint = "https://fmiqysvprfjasdonvvlh.supabase.co/functions/v1/print-control";
 const printerName = String(config.printerName || "");
 const printEnginePath = String(config.printEnginePath || join(process.cwd(), "BabaPrintEngine.exe"));
-const pollMs = Math.max(1500, Math.min(Number(config.pollIntervalMs || 4000), 30000));
+const pollMs = Math.max(1500, Math.min(Number(config.pollIntervalMs || 15000), 60000));
 const encryptedToken = String(config.encryptedToken || "");
 
 function decryptToken(value) {
