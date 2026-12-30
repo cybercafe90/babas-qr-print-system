@@ -30,7 +30,7 @@ export default function LoginPage() {
       {error&&<p className="notice error" role="alert">{error}</p>}
       <button className="button" disabled={busy}>{busy?"Signing in…":"Sign in securely"}</button>
     </form>
-    <p className="small" style={{marginTop:16}}>New shop owner? <a href="/auth/set-password">Open password setup</a> after accepting your invitation.</p>
+    <p className="small" style={{marginTop:16}}><a href="/auth/forgot-password">Forgot your password or invitation setup did not work?</a></p><p className="small">New shop owner? Open the password setup link from your invitation email.</p>
     <p className="small"><a href="/">Back to print portal</a></p>
   </section>;
 }
