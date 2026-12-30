@@ -48,10 +48,11 @@ async function callAgent(action, payload = {}) {
 function runPrinter(args) {
   return new Promise((resolve, reject) => {
     const child = spawn(sumatraPath, args, { windowsHide: true, shell: false, stdio: "ignore" });
+    const timeoutMs = Math.max(120000, Math.min(Number(process.env.PRINT_PROCESS_TIMEOUT_MS || 600000), 900000));
     const timeout = setTimeout(() => {
       child.kill();
-      reject(new Error("Printer process timed out after 120 seconds."));
-    }, 120000);
+      reject(new Error("Printer process timed out after " + Math.round(timeoutMs / 1000) + " seconds."));
+    }, timeoutMs);
     child.once("error", error => { clearTimeout(timeout); reject(error); });
     child.once("exit", code => {
       clearTimeout(timeout);
@@ -88,11 +89,15 @@ async function processJob(job) {
     if (job.color_mode === "color" && capabilities.color !== true) {
       throw new Error("Colour printing is not enabled for this printer. Ask the shop owner to verify its Windows driver settings.");
     }
-    if (job.sides === "duplex" && capabilities.duplex_auto !== true) {
-      throw new Error("Automatic duplex is not verified for this printer. The job was not printed; ask the shop to use single-sided printing or enable duplex after testing.");
+    const duplexMode = ["manual", "automatic"].includes(String(capabilities.duplex_mode))
+      ? String(capabilities.duplex_mode)
+      : "none";
+    if (job.sides === "duplex" && duplexMode === "none") {
+      throw new Error("Two-sided printing is not enabled for this printer. The job was not printed; ask the shop to configure duplex in Printer Setup.");
     }
 
-    const settings = ["fit", `paper=${paper}`];
+    const paperName = paper === "PHOTO" ? "10 x 15 cm" : paper;
+    const settings = ["fit", `paper=${paperName}`];
     settings.push(job.color_mode === "color" ? "color" : "monochrome");
     settings.push(job.sides === "duplex" ? "duplexlong" : "simplex");
     const copies = Math.max(1, Math.min(Number(job.copies || 1), 20));
