@@ -8,11 +8,11 @@ export default function PrinterRegistration({shopId}:{shopId:string}) {
   const [printerName,setPrinterName]=useState("Brother DCP-T226");
   const [connection,setConnection]=useState("usb");
   const [supportsColor,setSupportsColor]=useState(true);
-  const [supportsDuplex,setSupportsDuplex]=useState(false);
+  const [duplexMode,setDuplexMode]=useState("manual");
   const [supportsA4,setSupportsA4]=useState(true);
-  const [supportsA5,setSupportsA5]=useState(false);
+  const [supportsA5,setSupportsA5]=useState(true);
   const [supportsA3,setSupportsA3]=useState(false);
-  const [supportsPhoto,setSupportsPhoto]=useState(false);
+  const [supportsPhoto,setSupportsPhoto]=useState(true);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [token,setToken]=useState("");
@@ -31,7 +31,7 @@ export default function PrinterRegistration({shopId}:{shopId:string}) {
           capabilities:{
             pdf:true,jpeg:true,png:true,
             color:supportsColor,
-            duplex_auto:supportsDuplex,
+            duplex_mode:duplexMode,
             paper_sizes:[supportsA4&&"A4",supportsA5&&"A5",supportsA3&&"A3",supportsPhoto&&"PHOTO"].filter(Boolean),
             fit_to_page:true,
             orientation:["portrait","landscape"],
@@ -58,7 +58,7 @@ export default function PrinterRegistration({shopId}:{shopId:string}) {
       <div className="field"><label htmlFor="connection-type">Printer connection</label><select id="connection-type" value={connection} onChange={e=>setConnection(e.target.value)}><option value="usb">USB cable</option><option value="wifi">Wi-Fi</option><option value="lan">LAN cable</option><option value="shared">Windows shared printer</option><option value="other">Other</option></select></div>
       <h3>Features verified in Windows</h3>
       <div className="field"><label><input type="checkbox" checked={supportsColor} onChange={e=>setSupportsColor(e.target.checked)} /> Colour printing is supported</label></div>
-      <div className="field"><label><input type="checkbox" checked={supportsDuplex} onChange={e=>setSupportsDuplex(e.target.checked)} /> Automatic duplex (two-sided) is supported by this printer driver</label><span className="small">Leave this off unless you have tested automatic duplex from Windows. Manual flip-over printing is a separate workflow.</span></div>
+      <div className="field"><label htmlFor="duplex-mode">Two-sided printing</label><select id="duplex-mode" value={duplexMode} onChange={e=>setDuplexMode(e.target.value)}><option value="none">Not available</option><option value="manual">Manual duplex · driver prompts for paper reload (Brother DCP-T226)</option><option value="automatic">Automatic duplex · printer turns paper itself</option></select><span className="small">Brother DCP-T226 supports manual two-sided printing, not automatic duplex. Confirm the Brother full printer driver and manual 2-sided option before accepting duplex jobs.</span></div>
       <h3>Paper sizes loaded / supported</h3>
       <div className="row-fields">
         <div className="field"><label><input type="checkbox" checked={supportsA4} onChange={e=>setSupportsA4(e.target.checked)} /> A4</label></div>
