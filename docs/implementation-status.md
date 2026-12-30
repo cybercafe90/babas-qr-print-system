@@ -1,6 +1,6 @@
 # QR Printing project — implementation status
 
-Last reviewed: 2026-12-30
+Last reviewed: 2026-12-30 — audit and reliability pass
 
 ## Production boundary
 
