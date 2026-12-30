@@ -11,7 +11,7 @@
 - Admin route intentionally exposes no privileged operations until platform-admin RBAC is verified.
 - First-owner shop setup with QR generation, owner-managed pricing, UPI details, and printer setup wizard for paper sizes, colour and duplex capabilities.
 - Shop owners configure all four A4 print rates in the dashboard; onboarding applies no default prices.
-- Windows print-agent prototype using local SumatraPDF and temporary file cleanup.
+- Windows agent updated to invoke a planned bundled BABA Print Engine; SumatraPDF dependency removed from agent configuration and invocation. The engine executable, bundled PDF renderer, signed installer and physical tests remain release blockers.
 - Dedicated Supabase Edge Function source committed with token-protected job finalization, manual UPI submission, admin UPI verification RPC call, and explicit origin allowlisting.
 - SQL migration committed for atomic UPI verification and unique UTR enforcement.
 - Environment template, documentation, and CI workflow.
