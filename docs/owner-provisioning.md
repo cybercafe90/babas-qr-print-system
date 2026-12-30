@@ -17,10 +17,12 @@ Public self-registration is disabled. Only a platform-admin invitation can autho
 4. The owner opens the invitation, sets a password and signs in at `/login`.
 5. The owner opens `/shop` and creates their own shop with a unique name and slug.
 6. The shop profile, print mode and optional UPI details are saved atomically. The new owner is not assigned to BABA'S CYBER CAFE or another tenant.
-7. The owner configures shop-specific prices, registers a printer and completes the Windows agent pairing.
-
-Never set the invitation flag in browser-controlled `user_metadata`. Do not send plaintext passwords by email. Do not share service-role keys, printer tokens or the retention secret.
+7. The owner configures positive shop rates, optional manual UPI ID/payee name, registers a printer and completes Windows agent pairing.
 
 ## Tenant boundary
 
 Each shop's jobs, payments, prices, printer devices, audit events and customer QR slug are tenant-scoped by RLS. Membership helper functions are kept in the non-API `private` schema. A new owner must not be granted membership in an existing shop unless an administrator explicitly approves that business relationship.
+
+Customer UPI is manual: the shop configures its own UPI ID, the customer submits a UTR and shop staff verify it. Customer print payments are not processed through Razorpay. Shop-owner subscription checkout/webhook billing is a separate feature and is not active yet.
+
+Never set the invitation flag in browser-controlled `user_metadata`. Do not send plaintext passwords by email. Do not share service-role keys, printer tokens or the retention secret.
