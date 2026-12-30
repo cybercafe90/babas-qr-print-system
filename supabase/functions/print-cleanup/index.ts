@@ -27,8 +27,8 @@ Deno.serve(async (req) => {
     // A live heartbeat is maintained separately while the Windows engine is printing.
     // If a job is still marked printing after five minutes with no device heartbeat,
     // mark it failed so retention can eventually remove its private document.
-    const staleCutoff = new Date(now.getTime() - 5 * 60 * 1000).toISOString();
-    const heartbeatCutoffMs = now.getTime() - 90 * 1000;
+    const staleCutoff = new Date(now.getTime() - 15 * 60 * 1000).toISOString();
+    const heartbeatCutoffMs = now.getTime() - 5 * 60 * 1000;
     const { data: staleCandidates, error: staleQueryError } = await admin.from("print_jobs")
       .select("id,printer_device_id").eq("shop_id", shop.id).eq("status", "printing")
       .lt("updated_at", staleCutoff).order("updated_at", { ascending: true }).limit(100);
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
           stalePrintJobsFailed += abandonedIds.length;
           const rows = abandoned.map((job) => ({
             shop_id: shop.id, job_id: job.id, action: "print_job_failed_agent_timeout",
-            details: { heartbeat_timeout_seconds: 90, claim_timeout_seconds: 300 },
+            details: { heartbeat_timeout_seconds: 300, claim_timeout_seconds: 900 },
           }));
           const { error: auditError } = await admin.from("print_audit_log").insert(rows);
           if (auditError) failed++;
