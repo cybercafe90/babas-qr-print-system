@@ -346,13 +346,22 @@ Deno.serve(async (req) => {
       return json({ printer, pairing_code: pairingCode, expires_at: expiresAt }, 201);
     }
 
-    if (action === "agent-poll" || action === "agent-complete" || action === "agent-fail") {
+    if (action === "agent-poll" || action === "agent-heartbeat" || action === "agent-complete" || action === "agent-fail") {
       const token = req.headers.get("x-agent-token") || "";
       if (token.length < 40 || token.length > 128) return json({ error: "Agent authentication required" }, 401);
       const tokenHash = await sha256(token);
       const { data: device, error: deviceError } = await admin.from("printer_devices")
         .select("id, shop_id, capabilities").eq("agent_token_hash", tokenHash).eq("is_active", true).maybeSingle();
       if (deviceError || !device) return json({ error: "Invalid or disabled printer agent" }, 401);
+
+      if (action === "agent-heartbeat") {
+        const { error: heartbeatError } = await admin.from("printer_devices")
+          .update({ last_seen_at: new Date().toISOString() })
+          .eq("id", device.id)
+          .eq("is_active", true);
+        if (heartbeatError) return json({ error: "Could not update printer heartbeat" }, 503);
+        return json({ heartbeat: true });
+      }
 
       if (action === "agent-poll") {
         await admin.from("printer_devices").update({ last_seen_at: new Date().toISOString() }).eq("id", device.id);
