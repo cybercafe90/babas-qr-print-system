@@ -9,6 +9,7 @@ type Printer = {
   printer_name: string;
   is_active: boolean;
   last_seen_at: string | null;
+  paired_at: string | null;
   created_at: string;
 };
 
@@ -33,7 +34,7 @@ export default function PrinterRegistration({shopId}:{shopId:string}) {
     setRefreshing(true);
     try {
       const {data,error}=await getSupabase().from("printer_devices")
-        .select("id,device_name,printer_name,is_active,last_seen_at,created_at")
+        .select("id,device_name,printer_name,is_active,last_seen_at,paired_at,created_at")
         .eq("shop_id",shopId).order("created_at",{ascending:false}).limit(20);
       if(error) throw error;
       setPrinters((data??[]) as Printer[]);
@@ -72,7 +73,8 @@ export default function PrinterRegistration({shopId}:{shopId:string}) {
     finally {setBusy(false);}
   }
 
-  const connected=(lastSeen:string|null)=>!!lastSeen&&Date.now()-new Date(lastSeen).getTime()<90000;
+  const connected=(lastSeen:string|null)=>!!lastSeen&&Date.now()-new Date(lastSeen).getTime()>=0&&Date.now()-new Date(lastSeen).getTime()<90000;
+  const agentStatus=(printer:Printer)=>!printer.paired_at?"Pairing required":connected(printer.last_seen_at)?"Agent connected":!printer.last_seen_at?"Paired · start the Windows agent":"Agent offline";
 
   return <div className="panel" style={{marginBottom:18}}>
     <h2>Printer setup & connection</h2>
