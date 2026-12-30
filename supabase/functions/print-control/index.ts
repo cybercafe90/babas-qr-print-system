@@ -244,11 +244,14 @@ Deno.serve(async (req) => {
       const { data: membership, error: memberError } = await admin.from("shop_members")
         .select("role").eq("shop_id", shopId).eq("user_id", user.id).maybeSingle();
       if (memberError || !membership || !["owner", "admin"].includes(membership.role)) return json({ error: "Shop administrator permission required" }, 403);
+      const { data: existingDefault, error: defaultError } = await admin.from("printer_devices")
+        .select("id").eq("shop_id", shopId).eq("is_default", true).maybeSingle();
+      if (defaultError) return json({ error: "Could not inspect the shop's default printer" }, 503);
       const random = new Uint8Array(32); crypto.getRandomValues(random);
       const token = hex(random);
       const { data: printer, error: insertError } = await admin.from("printer_devices").insert({
         shop_id: shopId, device_name: deviceName, printer_name: printerName, connection_type: connection,
-        agent_token_hash: await sha256(token), is_active: true,
+        agent_token_hash: await sha256(token), is_active: true, is_default: !existingDefault,
         capabilities: body.capabilities && typeof body.capabilities === "object" ? body.capabilities : {},
       }).select("id,device_name,printer_name,connection_type").single();
       if (insertError) return json({ error: insertError.message }, 400);
