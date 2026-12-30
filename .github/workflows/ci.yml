@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/platform-admin-console]
   push:
     branches: [feat/qr-printing-platform, feat/platform-admin-console, feat/website-controlled-printer-pairing]
 
