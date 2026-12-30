@@ -22,11 +22,11 @@ const config = readConfig(await readFile(configPath, "utf8"));
 const endpoint = config.PRINT_CONTROL_URL;
 const token = config.AGENT_TOKEN;
 const printerName = config.PRINTER_NAME;
-const sumatraPath = config.SUMATRA_PDF_PATH;
+const printEnginePath = config.PRINT_ENGINE_PATH;
 const pollMs = Math.max(1500, Math.min(Number(config.POLL_INTERVAL_MS || 4000), 30000));
 
-if (!endpoint || !token || token.length < 40 || !printerName || !sumatraPath) {
-  throw new Error("Agent configuration is incomplete. Set PRINT_CONTROL_URL, AGENT_TOKEN, PRINTER_NAME and SUMATRA_PDF_PATH in the local agent .env file.");
+if (!endpoint || !token || token.length < 40 || !printerName || !printEnginePath) {
+  throw new Error("Agent configuration is incomplete. Set PRINT_CONTROL_URL, AGENT_TOKEN, PRINTER_NAME and PRINT_ENGINE_PATH in the local agent .env file.");
 }
 if (!/^https:\/\//i.test(endpoint)) throw new Error("PRINT_CONTROL_URL must use HTTPS.");
 
@@ -47,7 +47,7 @@ async function callAgent(action, payload = {}) {
 
 function runPrinter(args) {
   return new Promise((resolve, reject) => {
-    const child = spawn(sumatraPath, args, { windowsHide: true, shell: false, stdio: "ignore" });
+    const child = spawn(printEnginePath, args, { windowsHide: true, shell: false, stdio: "ignore" });
     const timeoutMs = Math.max(120000, Math.min(Number(process.env.PRINT_PROCESS_TIMEOUT_MS || 600000), 900000));
     const timeout = setTimeout(() => {
       child.kill();
@@ -57,7 +57,7 @@ function runPrinter(args) {
     child.once("exit", code => {
       clearTimeout(timeout);
       if (code === 0) resolve();
-      else reject(new Error(`PDF print utility exited with code ${code ?? "unknown"}.`));
+      else reject(new Error(`BABA print engine exited with code ${code ?? "unknown"}.`));
     });
   });
 }
@@ -102,7 +102,7 @@ async function processJob(job) {
     settings.push(job.sides === "duplex" ? "duplexlong" : "simplex");
     const copies = Math.max(1, Math.min(Number(job.copies || 1), 20));
     if (copies > 1) settings.push(`${copies}x`, "collate");
-    const args = ["-silent", "-print-to", printerName, "-print-settings", settings.join(","), filePath];
+    const args = ["--file", filePath, "--printer", printerName, "--paper", paperName, "--color", job.color_mode === "color" ? "color" : "mono", "--duplex", job.sides === "duplex" ? duplexMode : "none", "--copies", String(copies)];
     await runPrinter(args);
   } finally {
     await rm(folder, { recursive: true, force: true }).catch(() => {});
@@ -125,7 +125,7 @@ while (!stopping) {
     try {
       await processJob(job);
       await callAgent("agent-complete", { job_id: job.id });
-      console.log(`Print job ${job.id} was submitted to the Windows print utility.`);
+      console.log(`Print job ${job.id} was submitted to the Windows print engine.`);
     } catch (error) {
       const reason = error instanceof Error ? error.message.slice(0, 500) : "Unknown local print error";
       await callAgent("agent-fail", { job_id: job.id, error: reason }).catch(() => {});
