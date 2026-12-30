@@ -1,42 +1,38 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 
-function readConfig(source) {
-  const config = {};
-  for (const line of source.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const split = trimmed.indexOf("=");
-    if (split < 1) continue;
-    config[trimmed.slice(0, split).trim()] = trimmed.slice(split + 1).trim();
-  }
-  return config;
+const configPath = process.env.PRINT_AGENT_CONFIG || join(process.env.LOCALAPPDATA || process.cwd(), "BabaPrint", "agent.json");
+const config = JSON.parse(await readFile(configPath, "utf8"));
+const endpoint = String(config.endpoint || "");
+const printerName = String(config.printerName || "");
+const printEnginePath = String(config.printEnginePath || join(process.cwd(), "BabaPrintEngine.exe"));
+const pollMs = Math.max(1500, Math.min(Number(config.pollIntervalMs || 4000), 30000));
+const encryptedToken = String(config.encryptedToken || "");
+
+function decryptToken(value) {
+  const script = "$s=ConvertTo-SecureString -String $env:BABA_ENCRYPTED_TOKEN; $p=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($p) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($p) }";
+  const result = spawnSync("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], {
+    encoding: "utf8",
+    windowsHide: true,
+    env: { ...process.env, BABA_ENCRYPTED_TOKEN: value }
+  });
+  if (result.status !== 0 || !result.stdout.trim()) throw new Error("Could not unlock the Windows-protected printer token. Run Configure BABA Print again as this Windows user.");
+  return result.stdout.trim();
 }
 
-const configPath = process.env.PRINT_AGENT_CONFIG || join(process.cwd(), "agent", ".env");
-const config = readConfig(await readFile(configPath, "utf8"));
-const endpoint = config.PRINT_CONTROL_URL;
-const token = config.AGENT_TOKEN;
-const printerName = config.PRINTER_NAME;
-const printEnginePath = config.PRINT_ENGINE_PATH;
-const pollMs = Math.max(1500, Math.min(Number(config.POLL_INTERVAL_MS || 4000), 30000));
-
-if (!endpoint || !token || token.length < 40 || !printerName || !printEnginePath) {
-  throw new Error("Agent configuration is incomplete. Set PRINT_CONTROL_URL, AGENT_TOKEN, PRINTER_NAME and PRINT_ENGINE_PATH in the local agent .env file.");
+const token = decryptToken(encryptedToken);
+if (!/^https:\/\//i.test(endpoint) || token.length < 40 || !printerName || !printEnginePath) {
+  throw new Error("BABA Print configuration is incomplete. Run Configure BABA Print from the Start menu.");
 }
-if (!/^https:\/\//i.test(endpoint)) throw new Error("PRINT_CONTROL_URL must use HTTPS.");
 
 async function callAgent(action, payload = {}) {
   const response = await fetch(endpoint, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-agent-token": token
-    },
+    headers: { "Content-Type": "application/json", "x-agent-token": token },
     body: JSON.stringify({ action, ...payload }),
     signal: AbortSignal.timeout(30000)
   });
@@ -48,7 +44,7 @@ async function callAgent(action, payload = {}) {
 function runPrinter(args) {
   return new Promise((resolve, reject) => {
     const child = spawn(printEnginePath, args, { windowsHide: true, shell: false, stdio: "ignore" });
-    const timeoutMs = Math.max(120000, Math.min(Number(process.env.PRINT_PROCESS_TIMEOUT_MS || 600000), 900000));
+    const timeoutMs = Math.max(120000, Math.min(Number(config.printProcessTimeoutMs || 600000), 900000));
     const timeout = setTimeout(() => {
       child.kill();
       reject(new Error("Printer process timed out after " + Math.round(timeoutMs / 1000) + " seconds."));
@@ -76,29 +72,18 @@ async function processJob(job) {
     if (bytes.length < 1 || bytes.length > 20 * 1024 * 1024) throw new Error("Downloaded document size is invalid.");
     await writeFile(filePath, bytes, { flag: "wx" });
 
-    const capabilities = job.printer_capabilities && typeof job.printer_capabilities === "object"
-      ? job.printer_capabilities
-      : {};
-    const supportedPaperSizes = Array.isArray(capabilities.paper_sizes)
-      ? capabilities.paper_sizes.map(value => String(value).toUpperCase())
-      : ["A4"];
+    const capabilities = job.printer_capabilities && typeof job.printer_capabilities === "object" ? job.printer_capabilities : {};
+    const supportedPaperSizes = Array.isArray(capabilities.paper_sizes) ? capabilities.paper_sizes.map(value => String(value).toUpperCase()) : ["A4"];
     const paper = String(job.paper_size || "A4").toUpperCase();
-    if (!supportedPaperSizes.includes(paper)) {
-      throw new Error(`This printer is not configured for ${paper} paper. Ask the shop owner to update printer capabilities.`);
-    }
-    if (job.color_mode === "color" && capabilities.color !== true) {
-      throw new Error("Colour printing is not enabled for this printer. Ask the shop owner to verify its Windows driver settings.");
-    }
-    const duplexMode = ["manual", "automatic"].includes(String(capabilities.duplex_mode))
-      ? String(capabilities.duplex_mode)
-      : "none";
-    if (job.sides === "duplex" && duplexMode === "none") {
-      throw new Error("Two-sided printing is not enabled for this printer. The job was not printed; ask the shop to configure duplex in Printer Setup.");
-    }
-
-    const copies = Math.max(1, Math.min(Number(job.copies || 1), 20));
-    if (copies > 1) settings.push(`${copies}x`, "collate");
-    const args = ["--file", filePath, "--printer", printerName, "--paper", paper, "--color", job.color_mode === "color" ? "color" : "mono", "--duplex", job.sides === "duplex" ? duplexMode : "none", "--copies", String(copies)];
+    if (!supportedPaperSizes.includes(paper)) throw new Error(`This printer is not configured for ${paper} paper. Update Printer Setup.`);
+    if (job.color_mode === "color" && capabilities.color !== true) throw new Error("Colour printing is not enabled for this printer.");
+    const duplexMode = ["manual", "automatic"].includes(String(capabilities.duplex_mode)) ? String(capabilities.duplex_mode) : "none";
+    if (job.sides === "duplex" && duplexMode === "none") throw new Error("Two-sided printing is not enabled for this printer.");
+    const copies = Number(job.copies || 1);
+    if (!Number.isInteger(copies) || copies < 1 || copies > 20) throw new Error("The server returned an invalid copy count.");
+    const args = ["--file", filePath, "--printer", printerName, "--paper", paper, "--color",
+      job.color_mode === "color" ? "color" : "mono", "--duplex",
+      job.sides === "duplex" ? duplexMode : "none", "--copies", String(copies)];
     await runPrinter(args);
   } finally {
     await rm(folder, { recursive: true, force: true }).catch(() => {});
@@ -107,15 +92,11 @@ async function processJob(job) {
 
 let stopping = false;
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { stopping = true; });
-
-console.log("BABA'S QR Print Agent started. The agent token will not be printed.");
+console.log("BABA'S QR Print Agent started. The printer token is protected by Windows DPAPI.");
 while (!stopping) {
   try {
     const response = await callAgent("agent-poll");
-    if (!response.job) {
-      await delay(pollMs);
-      continue;
-    }
+    if (!response.job) { await delay(pollMs); continue; }
     const job = response.job;
     console.log(`Claimed print job ${job.id}.`);
     try {
