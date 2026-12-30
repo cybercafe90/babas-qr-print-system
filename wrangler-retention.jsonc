@@ -1,0 +1,8 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "baba-print-retention",
+  "main": "workers/retention.js",
+  "compatibility_date": "2026-12-30",
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["17 * * * *"] }
+}

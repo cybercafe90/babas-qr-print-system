@@ -1,0 +1,154 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feat/qr-printing-platform]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript validation (Next.js application)
+        run: npm run typecheck
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge Functions with Deno
+        run: deno check --no-lock supabase/functions/print-control/index.ts supabase/functions/print-cleanup/index.ts
+      - name: Windows agent and retention worker syntax validation
+        run: node --check agent/windows-agent.mjs && node --check workers/retention.js
+      - name: Production build
+        run: npm run build
+
+  windows-print-engine:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore bundled print engine
+        run: dotnet restore engine/BabaPrintEngine.csproj
+      - name: Publish self-contained Windows engine
+        run: dotnet publish engine/BabaPrintEngine.csproj -c Release -r win-x64 --self-contained true -o dist/engine
+      - name: Verify engine executable
+        shell: pwsh
+        run: |
+          if (!(Test-Path "dist/engine/BabaPrintEngine.exe")) { throw "BabaPrintEngine.exe was not produced" }
+      - name: Upload print engine artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: baba-print-engine
+          path: dist/engine/
+          if-no-files-found: error
+          retention-days: 7
+
+  windows-installer:
+    runs-on: windows-latest
+    needs: [windows-print-engine]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download print engine artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: baba-print-engine
+          path: dist/engine
+      - name: Download and verify Node.js 22 LTS runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $index = Invoke-RestMethod "https://nodejs.org/dist/index.json"
+          $release = $index | Where-Object { $_.version -match '^v22\.' -and $_.lts } | Select-Object -First 1
+          if (-not $release) { throw "No supported Node.js 22 LTS release was found." }
+          $version = $release.version
+          $file = "node-$version-win-x64.zip"
+          $base = "https://nodejs.org/dist/$version"
+          Invoke-WebRequest "$base/$file" -OutFile "$env:RUNNER_TEMP/$file"
+          $sums = (Invoke-WebRequest "$base/SHASUMS256.txt").Content
+          $line = $sums -split "`n" | Where-Object { $_ -match " $([regex]::Escape($file))$" } | Select-Object -First 1
+          if (-not $line) { throw "Node.js SHA-256 checksum entry is missing." }
+          $expected = ($line -split '\s+')[0]
+          $actual = (Get-FileHash "$env:RUNNER_TEMP/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected.ToLowerInvariant()) { throw "Node.js runtime checksum verification failed." }
+          Expand-Archive "$env:RUNNER_TEMP/$file" "$env:RUNNER_TEMP/node-runtime" -Force
+          New-Item -ItemType Directory -Force -Path dist/node | Out-Null
+          Copy-Item "$env:RUNNER_TEMP/node-runtime/node-$version-win-x64/node.exe" dist/node/node.exe
+      - name: Validate PowerShell setup script
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "agent/configure-agent.ps1"), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Build one-file BABA installer
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer/BabaPrint.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed." }
+          if (!(Test-Path "dist/installer/Baba-QR-Print-Setup-x64.exe")) { throw "Installer executable was not produced." }
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: baba-qr-print-installer
+          path: dist/installer/Baba-QR-Print-Setup-x64.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  cloudflare-worker-build:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://fmiqysvprfjasdonvvlh.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_V7ok8hkOEq3HfRUcpltXbA_SurL7yf-
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build Next.js for Cloudflare Workers
+        run: npm run cf:build
+      - name: Validate Worker bundle without deploying
+        run: npx wrangler deploy --dry-run && npx wrangler deploy --dry-run --config wrangler-retention.jsonc
+
+  deploy-dedicated-worker:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/qr-printing-platform'
+    needs: [validate, windows-print-engine, windows-installer, cloudflare-worker-build]
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 7581a73fca8b6e8ab005c7696112f479
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      NEXT_PUBLIC_SUPABASE_URL: https://fmiqysvprfjasdonvvlh.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_V7ok8hkOEq3HfRUcpltXbA_SurL7yf-
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Deploy dedicated QR Printing Worker and custom domain
+        run: npm run cf:deploy
