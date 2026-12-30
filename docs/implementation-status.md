@@ -9,7 +9,7 @@
 - Supabase email/password staff sign-in and tenant-scoped shop dashboard.
 - Shop-side cash confirmation, manual queueing, and UPI verification controls (verification requires the migration below).
 - Admin route intentionally exposes no privileged operations until platform-admin RBAC is verified.
-- First-owner shop setup with QR generation, initial A4 pricing, UPI details, and printer-agent registration UI.
+- First-owner shop setup with QR generation, owner-managed pricing, UPI details, and printer setup wizard for paper sizes, colour and duplex capabilities.
 - Shop owners configure all four A4 print rates in the dashboard; onboarding applies no default prices.
 - Windows print-agent prototype using local SumatraPDF and temporary file cleanup.
 - Dedicated Supabase Edge Function source committed with token-protected job finalization, manual UPI submission, admin UPI verification RPC call, and explicit origin allowlisting.
@@ -35,7 +35,7 @@
 4. Configure a scheduled cleanup service to delete expired document objects and record deletion status; do not delete storage rows directly with SQL.
 5. Complete platform-admin RBAC using a server-controlled role source.
 6. Review and test CORS with exact local/preview origins; never use wildcard origin access.
-7. Finish agent retry/recovery and safe printer capability checks.
+7. Finish agent retry/recovery and safe printer capability checks; test Brother DCP-T226 manual duplex driver prompts, colour and paper handling.
 8. Extend owner pricing management to additional paper sizes and service types where enabled.
 8. Verify automatic/manual workflows, actual Brother DCP-T226 printing, duplex, colour, copy count, offline recovery and restart recovery.
 9. Add automated unit/integration tests and run a clean install, TypeScript check and production build.
