@@ -78,7 +78,7 @@ export default function PrinterRegistration({shopId}:{shopId:string}) {
 
   return <div className="panel" style={{marginBottom:18}}>
     <h2>Printer setup & connection</h2>
-    <p className="muted">Register your printer here. The website creates a one-time pairing code; the Windows agent receives its secure device credential automatically. No Supabase URL or permanent token is entered by staff.</p>
+    <p className="muted">Register your printer here. The website creates a one-time pairing code; the Windows agent receives its secure device credential automatically. No Supabase URL or permanent token is entered by staff. Customer uploads are accepted only while the paired Windows agent is online. If the pairing code expires, submit the same PC and printer details again to renew it without creating a duplicate printer.</p>
     <form onSubmit={register}>
       <div className="row-fields">
         <div className="field"><label htmlFor="device-name">Windows PC name</label><input id="device-name" value={deviceName} maxLength={100} onChange={e=>setDeviceName(e.target.value)} required /></div>
@@ -108,7 +108,7 @@ export default function PrinterRegistration({shopId}:{shopId:string}) {
     <div style={{marginTop:20}}>
       <div className="actions"><h3 style={{marginRight:"auto"}}>Registered printers</h3><button type="button" className="button secondary" disabled={refreshing} onClick={()=>void loadPrinters()}>{refreshing?"Refreshing…":"Refresh status"}</button></div>
       {printers.length===0?<p className="muted">No printers registered yet.</p>:printers.map(printer=><div key={printer.id} style={{padding:"12px 0",borderTop:"1px solid #e5ebf2"}}>
-        <strong>{printer.printer_name}</strong><div className="small">{printer.device_name} · {printer.is_active?"Enabled":"Disabled"} · {connected(printer.last_seen_at)?"Agent connected":printer.last_seen_at?"Agent offline":"Waiting for first connection"}</div>
+        <strong>{printer.printer_name}</strong><div className="small">{printer.device_name} · {printer.is_active?"Enabled":"Disabled"} · {agentStatus(printer)}</div>
         <div className="small">{printer.last_seen_at?"Last seen: "+new Date(printer.last_seen_at).toLocaleString("en-IN"):"Not connected yet"}</div>
       </div>)}
     </div>
