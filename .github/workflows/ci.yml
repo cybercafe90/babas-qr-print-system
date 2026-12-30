@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feat/qr-printing-platform, feat/platform-admin-console]
+    branches: [feat/qr-printing-platform, feat/platform-admin-console, feat/website-controlled-printer-pairing]
 
 permissions:
   contents: read
@@ -133,7 +133,7 @@ jobs:
         run: npx wrangler deploy --dry-run && npx wrangler deploy --dry-run --config wrangler-retention.jsonc
 
   deploy-dedicated-worker:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/feat/qr-printing-platform' || github.ref == 'refs/heads/feat/platform-admin-console')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/feat/qr-printing-platform' || github.ref == 'refs/heads/feat/platform-admin-console' || github.ref == 'refs/heads/feat/website-controlled-printer-pairing')
     needs: [validate, windows-print-engine, windows-installer, cloudflare-worker-build]
     runs-on: ubuntu-latest
     env:
