@@ -180,7 +180,7 @@ Deno.serve(async (req) => {
         return json({ error: "This job is not awaiting payment." }, 409);
       }
       const { data: duplicateUtr, error: duplicateError } = await admin.from("print_payments")
-        .select("id").eq("utr", utr).maybeSingle();
+        .select("id").eq("utr", utr).limit(1).maybeSingle();
       if (duplicateError) return json({ error: "Could not verify this transaction reference." }, 503);
       if (duplicateUtr) return json({ error: "This UTR has already been submitted." }, 409);
       const { data: existing } = await admin.from("print_payments")
@@ -198,7 +198,7 @@ Deno.serve(async (req) => {
       return json({ payment: { id: payment.id, status: payment.status, amount_paise: payment.amount_paise } }, 201);
     }
 
-    if (action === "register-printer" || action === "queue-manual" || action === "confirm-cash") {
+    if (action === "register-printer" || action === "queue-manual" || action === "confirm-cash" || action === "verify-upi") {
       const auth = await authenticatedUser(req);
       if (!auth) return json({ error: "Authentication required" }, 401);
       const { user, client } = auth;
