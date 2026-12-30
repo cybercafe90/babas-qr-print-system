@@ -1,59 +1,26 @@
-# Deployment hand-off
+# Initial pilot owner provisioning
 
-## 1. GitHub Actions deployment credential
+The dedicated project currently has no Supabase Auth users and no shop records. Public account registration is disabled by design.
 
-The application Worker already exists as `babas-qr-print-system`, so the CI token can be restricted to that Worker rather than account-wide Worker access.
+## Invite the owner
 
-1. In Cloudflare, open Account → Manage account → API Tokens → Create Token.
-2. Choose a custom token with scope **Specified Workers**.
-3. Select only Worker `babas-qr-print-system` and grant **Editor**.
-4. Create the token and copy it once.
-5. In GitHub, open repository Settings → Secrets and variables → Actions → New repository secret.
-6. Name it exactly `CLOUDFLARE_API_TOKEN` and paste the token value.
-7. Do not add the token to source files, workflow YAML, issue comments or chat.
+1. Open the dedicated Supabase project `fmiqysvprfjasdonvvlh`: https://supabase.com/dashboard/project/fmiqysvprfjasdonvvlh/auth/users
+2. Invite the intended BABA'S CYBER CAFE owner email. Do not send a plaintext password.
+3. Using a trusted Auth admin process, set this user's server-controlled `app_metadata.shop_owner_invited` claim to boolean `true`.
+4. Do not set the flag in `user_metadata`; users can edit that metadata themselves.
+5. The database migration `20261230052702_restrict_shop_creation_to_invited_owners.sql` is applied to the dedicated project. Shop creation is now rejected unless the trusted invitation claim is present.
 
-The workflow already has the account ID and public Supabase URL/key. It deploys only the QR Worker name. It does not deploy or edit `cybercafe12`.
+## Create the pilot shop
 
-After the secret is added, rerun the failed `deploy-dedicated-worker` job from the latest CI run or ask the maintainer to rerun it. The pipeline first requires all four validation jobs to pass.
+1. The invited owner signs in at `/login` on the deployed QR portal.
+2. Create the shop with name `BABA'S CYBER CAFE` and slug `babas-cyber-cafe`.
+3. Choose **Manual / staff approved** printing for the first pilot.
+4. Add the shop's UPI ID if required.
+5. Open Shop Pricing and configure the actual A4 prices. The setup screen does not invent or prefill rates.
+6. Download the shop QR and register the Windows print agent on the Windows 11 shop PC.
 
-## 2. Retention secret
+## Security
 
-A random 64-character secret was generated inside the dedicated Supabase project and stored encrypted in Supabase Vault. Do not paste it into GitHub.
-
-In the dedicated Supabase SQL Editor, run:
-
-```sql
-select decrypted_secret
-from vault.decrypted_secrets
-where name = 'print_cleanup_secret_v1';
-```
-
-Copy the returned value directly into Cloudflare:
-
-1. Workers & Pages → `baba-print-retention` → Settings → Variables and Secrets.
-2. Add a **Secret** named `PRINT_CLEANUP_SECRET`.
-3. Paste the Vault value and save.
-
-Tell the maintainer once the secret is saved. The hourly Cron Trigger (`17 * * * *`) will then be enabled and verified. Do not create a plain-text variable for this secret.
-
-## 3. First shop owner
-
-1. In the dedicated Supabase project `fmiqysvprfjasdonvvlh`, open Authentication → Users.
-2. Invite the intended owner email. Do not share a plaintext password.
-3. Using a trusted Auth admin process, set the user's `app_metadata.shop_owner_invited` claim to boolean `true`.
-4. Never put this flag in `user_metadata`; users can edit that metadata themselves.
-5. The invited owner signs in at `https://print.babacybercafe.in/login` after the application domain is live.
-6. Create the shop using slug `babas-cyber-cafe`, choose manual/staff-approved printing for the pilot, and then configure the shop's own print rates and UPI details.
-
-No Auth user or shop currently exists in the dedicated project. The public QR route will not accept real jobs until the owner has completed this step.
-
-## 4. URLs after deployment
-
-- Customer landing page: `https://print.babacybercafe.in/`
-- Customer shop QR page: `https://print.babacybercafe.in/s/babas-cyber-cafe`
-- Job tracking: `https://print.babacybercafe.in/track`
-- Shop staff login: `https://print.babacybercafe.in/login`
-- Shop dashboard: `https://print.babacybercafe.in/shop`
-- Platform admin: `/admin` remains intentionally disabled pending platform-admin RBAC.
-
-The customer QR and shop dashboard are not considered pilot-ready until the owner, pricing, printer agent and physical printer acceptance tests pass.
+- Never accept the invitation flag from browser-controlled user metadata.
+- Do not share service-role keys, printer agent tokens or the retention secret in chat or source files.
+- Platform admin remains disabled until a separate platform-admin RBAC model is implemented and tested.
