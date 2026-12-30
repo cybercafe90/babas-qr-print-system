@@ -65,6 +65,14 @@ async function processJob(job) {
   if (!ext) throw new Error("Unsupported document type returned by server.");
   const folder = await mkdtemp(join(tmpdir(), "baba-print-"));
   const filePath = join(folder, `${randomUUID()}${ext}`);
+  let heartbeatBusy = false;
+  const heartbeatTimer = setInterval(() => {
+    if (heartbeatBusy) return;
+    heartbeatBusy = true;
+    void callAgent("agent-heartbeat")
+      .catch(error => console.error("Printer heartbeat failed:", error instanceof Error ? error.message : "Unknown error"))
+      .finally(() => { heartbeatBusy = false; });
+  }, pollMs);
   try {
     const download = await fetch(job.download_url, { signal: AbortSignal.timeout(60000) });
     if (!download.ok) throw new Error(`Document download failed with HTTP ${download.status}.`);
@@ -86,6 +94,7 @@ async function processJob(job) {
       job.sides === "duplex" ? duplexMode : "none", "--copies", String(copies)];
     await runPrinter(args);
   } finally {
+    clearInterval(heartbeatTimer);
     await rm(folder, { recursive: true, force: true }).catch(() => {});
   }
 }
