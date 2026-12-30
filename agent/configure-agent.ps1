@@ -35,7 +35,7 @@ $config = [ordered]@{
   printProcessTimeoutMs = 600000
 }
 $configPath = Join-Path $configDir "agent.json"
-$config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding UTF8
+$json = $config | ConvertTo-Json\n[System.IO.File]::WriteAllText($configPath, $json, [System.Text.UTF8Encoding]::new($false))
 Write-Host ""
 Write-Host "Setup saved. The token is encrypted for this Windows user with DPAPI." -ForegroundColor Green
 Write-Host "Start BABA QR Print Agent from the Start menu. Do not share the config file."
