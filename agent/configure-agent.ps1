@@ -36,7 +36,7 @@ $config = [ordered]@{
   printerName = $printerName
   printEnginePath = $engine
   encryptedToken = $encrypted
-  pollIntervalMs = 4000
+  pollIntervalMs = 15000
   printProcessTimeoutMs = 600000
 }
 $configPath = Join-Path $configDir "agent.json"
