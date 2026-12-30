@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "wrangler dev",
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.57.0",
@@ -20,6 +23,8 @@
     "@types/react": "19.1.8",
     "@types/react-dom": "19.1.7",
     "typescript": "5.8.3",
-    "@types/qrcode": "1.5.5"
+    "@types/qrcode": "1.5.5",
+    "@opennextjs/cloudflare": "1.21.2",
+    "wrangler": "4.55.0"
   }
 }
