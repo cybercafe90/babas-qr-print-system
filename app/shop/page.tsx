@@ -6,6 +6,7 @@ import { getSupabase, PRINT_CONTROL_URL } from "@/lib/supabase";
 import ShopQr from "@/components/shop-qr";
 import PrinterRegistration from "@/components/printer-registration";
 import ShopSetup from "@/components/shop-setup";
+import ShopPricing from "@/components/shop-pricing";
 
 type Shop = {id:string;name:string;slug:string;print_mode:string;is_active:boolean};
 type PrintJob = {id:string;original_filename:string;status:string;total_paise:number;page_count:number|null;created_at:string};
@@ -94,6 +95,7 @@ export default function ShopDashboard() {
         <div className="actions"><a className="button secondary" href={`/s/${activeShop.slug}`}>Open customer QR page</a><button className="button secondary" onClick={()=>activeShop&&loadJobs(activeShop.id)}>Refresh</button></div>
       </div>}
       {activeShop&&<ShopQr slug={activeShop.slug} />}
+      {activeShop&&<ShopPricing shopId={activeShop.id} />}
       {activeShop&&<PrinterRegistration shopId={activeShop.id} />}
       {notice&&<p role="status" className="notice">{notice}</p>}
       <div className="panel" style={{marginBottom:18}}><h2>Recent print jobs</h2>{jobs.length===0?<p className="muted">No print jobs have arrived yet.</p>:<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr><th align="left">Document</th><th align="left">Status</th><th align="right">Amount</th><th align="right">Action</th></tr></thead><tbody>{jobs.map(j=><tr key={j.id}><td style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>{j.original_filename}<div className="small">{new Date(j.created_at).toLocaleString("en-IN")}</div></td><td style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>{j.status}</td><td align="right" style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>₹{(j.total_paise/100).toFixed(2)}</td><td align="right" style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>
