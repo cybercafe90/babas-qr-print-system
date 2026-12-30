@@ -41,7 +41,7 @@ The current Edge Function CORS allowlist is restricted to the intended custom do
 - Enforce tenant isolation with PostgreSQL RLS and server-side membership checks.
 - Keep the document bucket private and use short-lived signed upload/download URLs.
 - Validate actual file signatures, page count, file size and supported print settings on the server.
-- Calculate all prices from shop pricing records on the server; never trust browser totals.
+- Shop owners configure their own prices in the shop dashboard; onboarding creates no default rates. Calculate all prices from shop pricing records on the server; never trust browser totals. If a rate is missing, reject that print option rather than guessing a price.
 - Use customer status tokens only as scoped read credentials; do not expose them in URLs or analytics.
 - Authenticate print agents using hashed tokens; keep plaintext tokens only on the shop PC.
 - Make job claiming and completion transitions idempotent and audit state changes.
