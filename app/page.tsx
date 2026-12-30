@@ -9,6 +9,15 @@ export default function HomePage() {
           <a className="button" href="/s/babas-cyber-cafe">Start a print request</a>
           <a className="button secondary" href="/track">Track an existing job</a>
         </div>
+        <div className="panel" style={{marginTop:24}}>
+          <div className="eyebrow">Secure portal access</div>
+          <h2>Shop and administrator sign in</h2>
+          <p className="muted">Choose your authorized account type. Your access permissions are checked securely after sign-in.</p>
+          <div className="actions">
+            <a className="button" href="/login?next=%2Fshop">Owner Login</a>
+            <a className="button secondary" href="/login?next=%2Fadmin">Administrator Login</a>
+          </div>
+        </div>
       </section>
       <section className="grid" aria-label="How printing works">
         <article className="panel feature"><h2>1. Scan and upload</h2><p>Use the unique QR code displayed by the shop. Supported formats are PDF, JPG and PNG.</p></article>
