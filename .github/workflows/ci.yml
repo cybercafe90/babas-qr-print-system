@@ -28,9 +28,9 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check Supabase Edge Function with Deno
-        run: deno check --no-lock supabase/functions/print-control/index.ts
+        run: deno check --no-lock supabase/functions/print-control/index.ts supabase/functions/print-cleanup/index.ts
       - name: Windows agent syntax validation
-        run: node --check agent/windows-agent.mjs
+        run: node --check agent/windows-agent.mjs && node --check workers/retention.js
       - name: Production build
         run: npm run build
 
@@ -130,4 +130,4 @@ jobs:
       - name: Build Next.js for Cloudflare Workers
         run: npm run cf:build
       - name: Validate Worker bundle without deploying
-        run: npx wrangler deploy --dry-run
+        run: npx wrangler deploy --dry-run && npx wrangler deploy --dry-run --config wrangler-retention.jsonc
