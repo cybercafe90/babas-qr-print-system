@@ -25,6 +25,6 @@
     "typescript": "5.8.3",
     "@types/qrcode": "1.5.5",
     "@opennextjs/cloudflare": "1.21.2",
-    "wrangler": "4.55.0"
+    "wrangler": "4.160.1"
   }
 }
