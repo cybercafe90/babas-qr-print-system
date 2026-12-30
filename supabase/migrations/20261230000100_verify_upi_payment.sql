@@ -1,6 +1,11 @@
 -- Atomic shop-admin verification for manually submitted UPI/UTR payments.
 -- This migration is intentionally committed but not applied to the live project yet.
 
+-- Prevent the same UPI reference from being attached to multiple print jobs.
+create unique index if not exists print_payments_upi_utr_unique
+  on public.print_payments (utr)
+  where method = 'upi_manual' and utr is not null;
+
 create or replace function public.verify_upi_payment(p_payment_id uuid)
 returns jsonb
 language plpgsql
