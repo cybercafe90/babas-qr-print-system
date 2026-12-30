@@ -10,6 +10,7 @@
 - Shop-side cash confirmation, manual queueing, and UPI verification controls (verification requires the migration below).
 - Admin route intentionally exposes no privileged operations until platform-admin RBAC is verified.
 - First-owner shop setup with QR generation, initial A4 pricing, UPI details, and printer-agent registration UI.
+- Initial A4 rates are pilot defaults; a full shop pricing editor is still pending.
 - Windows print-agent prototype using local SumatraPDF and temporary file cleanup.
 - Dedicated Supabase Edge Function source committed with token-protected job finalization, manual UPI submission, admin UPI verification RPC call, and explicit origin allowlisting.
 - SQL migration committed for atomic UPI verification and unique UTR enforcement.
