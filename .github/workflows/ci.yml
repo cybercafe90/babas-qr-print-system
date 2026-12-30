@@ -21,8 +21,14 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: TypeScript validation
+      - name: TypeScript validation (Next.js application)
         run: npm run typecheck
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge Function with Deno
+        run: deno check --no-lock supabase/functions/print-control/index.ts
       - name: Windows agent syntax validation
         run: node --check agent/windows-agent.mjs
       - name: Production build
