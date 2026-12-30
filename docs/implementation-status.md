@@ -3,30 +3,40 @@
 ## Committed on feat/qr-printing-platform
 
 - Next.js App Router shell and responsive mobile-first UI.
-- Customer QR upload flow with private signed upload and server-side finalization.
-- Customer job-status lookup using job ID plus secret status token.
-- Supabase email/password sign-in and tenant-scoped shop dashboard.
-- Disabled admin route pending platform-admin RBAC verification.
+- Customer QR upload flow with private signed upload, server-side file verification, page counting and price calculation.
+- Customer status lookup using job ID plus private status token.
+- Customer UPI/UTR submission flow (source committed; requires the matching Edge Function deployment and SQL migration).
+- Supabase email/password staff sign-in and tenant-scoped shop dashboard.
+- Shop-side cash confirmation, manual queueing, and UPI verification controls (verification requires the migration below).
+- Admin route intentionally exposes no privileged operations until platform-admin RBAC is verified.
 - Windows print-agent prototype using local SumatraPDF and temporary file cleanup.
-- Environment template and repository secret exclusions.
+- Dedicated Supabase Edge Function source committed with token-protected job finalization, manual UPI submission, admin UPI verification RPC call, and explicit origin allowlisting.
+- SQL migration committed for atomic UPI verification and unique UTR enforcement.
+- Environment template, documentation, and CI workflow.
 
-## Backend verified
+## Backend currently verified
 
 - Dedicated Supabase project is active in ap-south-1.
 - Seven public business tables have RLS enabled.
-- The private print-documents bucket exists and the Edge Function creates signed upload/download URLs.
-- Edge Function print-control is active (version 11).
-- Printer job claim RPC is restricted to service_role; authenticated access to shop-admin SECURITY DEFINER functions checks auth.uid() and shop-admin membership.
+- The `print-documents` bucket is private, with shop-member read and shop-admin delete policies; signed uploads/downloads are issued by the service-side Edge Function.
+- Edge Function `print-control` is active at version 11. The newer source in this repository has **not** been deployed.
+- Printer job-claim RPC is restricted to `service_role`.
+- Cash confirmation, shop creation and manual queue SECURITY DEFINER functions require `auth.uid()` and shop-admin membership. Supabase advisors flag these as callable SECURITY DEFINER functions for authenticated users; this is intentional but requires periodic review.
+- `print_request_limits` has RLS enabled and no client policies, as intended for service-role-only rate-limit access.
+- No `pg_cron` or `pg_net` extension is installed. Automatic document-retention cleanup is not scheduled yet.
 
 ## Release blockers
 
-1. Add customer UPI/UTR submission and authenticated shop-side verification.
-2. Require the customer status token when finalizing an uploaded job.
-3. Complete staff dashboard controls for payment verification, cash confirmation, manual queueing, printer setup, and job failure/retry.
-4. Verify Storage policies and automatic document retention/deletion end-to-end.
-5. Establish platform-admin RBAC using a server-controlled role source.
-6. Review CORS for local/preview testing without using a wildcard origin.
-7. Build and test the Windows agent on the actual Brother DCP-T226.
-8. Add automated unit/integration tests and run a clean dependency install and production build.
+1. Deploy and test the new Edge Function source in the dedicated printing project.
+2. Apply and verify `20261230000100_verify_upi_payment.sql` before enabling UPI verification.
+3. Configure a scheduled cleanup service to delete expired document objects and record deletion status; do not delete storage rows directly with SQL.
+4. Complete platform-admin RBAC using a server-controlled role source.
+5. Review and test CORS with exact local/preview origins; never use wildcard origin access.
+6. Finish printer registration UI, agent token provisioning, agent retry/recovery and safe printer capability checks.
+7. Verify automatic/manual workflows, actual Brother DCP-T226 printing, duplex, colour, copy count, offline recovery and restart recovery.
+8. Add automated unit/integration tests and run a clean install, TypeScript check and production build.
+9. Complete tenant-isolation, payment, storage-retention and 10-Android-device acceptance tests.
 
-No deployment, DNS change, production merge, or modification of the existing public website has been performed.
+## Deployment boundary
+
+No Edge Function deployment, database migration application, Cloudflare deployment, DNS change, production merge, or modification of the existing public website has been performed.
