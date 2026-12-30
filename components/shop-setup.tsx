@@ -21,6 +21,17 @@ export default function ShopSetup() {
       if(!/^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])?$/.test(slug)) throw new Error("Shop URL must use lowercase letters, numbers and hyphens.");
       if(upi && !/^[A-Za-z0-9._-]{2,100}@[A-Za-z0-9.-]{2,50}$/.test(upi)) throw new Error("Enter a valid UPI ID or leave it blank.");
       const supabase=getSupabase();
+      // Invited owners must join the already-provisioned BABA'S CYBER CAFE shop.
+      // This prevents duplicate-slug failures and preserves existing shop settings.
+      const {data:existingShopId,error:claimError}=await supabase.rpc("claim_existing_shop_for_invited_user");
+      if(claimError) throw new Error(claimError.message);
+      if(existingShopId) {
+        setMessage("Your account has been connected to BABA'S CYBER CAFE. Opening the shop dashboard…");
+        router.replace("/shop");
+        router.refresh();
+        window.setTimeout(()=>window.location.reload(),250);
+        return;
+      }
       const {data:shopId,error:createError}=await supabase.rpc("create_shop_for_current_user",{p_name:name.trim(),p_slug:slug.trim()});
       if(createError||!shopId) throw new Error(createError?.message||"Could not create your shop.");
       const {error:updateError}=await supabase.from("shops").update({
