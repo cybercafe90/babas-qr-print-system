@@ -215,6 +215,13 @@ Deno.serve(async (req) => {
     }
 
     if (action === "agent-pair") {
+      const ip = req.headers.get("cf-connecting-ip") || (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
+      const pairIpHash = await sha256("agent-pair:" + ip + serviceKey);
+      const { data: withinPairLimit, error: pairLimitError } = await admin.rpc("consume_print_upload_rate_limit", {
+        p_ip_hash: pairIpHash, p_limit: 20, p_window_seconds: 600
+      });
+      if (pairLimitError) return json({ error: "Pairing protection is temporarily unavailable. Try again later." }, 503);
+      if (withinPairLimit !== true) return json({ error: "Too many pairing attempts. Wait 10 minutes and generate a fresh code." }, 429);
       const pairingCode = (req.headers.get("x-pairing-code") || "").trim().toLowerCase();
       const agentToken = (req.headers.get("x-agent-token") || "").trim().toLowerCase();
       const printerName = String(body.printer_name || "").trim();
