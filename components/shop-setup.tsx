@@ -29,15 +29,7 @@ export default function ShopSetup() {
         upi_payee_name:payee.trim()||null
       }).eq("id",shopId);
       if(updateError) throw new Error("Shop was created, but settings could not be saved: "+updateError.message);
-      const priceRows=[
-        {shop_id:shopId,paper_size:"A4",color_mode:"bw",sides:"single",price_paise:500,pricing_basis:"per_page"},
-        {shop_id:shopId,paper_size:"A4",color_mode:"color",sides:"single",price_paise:900,pricing_basis:"per_page"},
-        {shop_id:shopId,paper_size:"A4",color_mode:"bw",sides:"duplex",price_paise:900,pricing_basis:"per_sheet"},
-        {shop_id:shopId,paper_size:"A4",color_mode:"color",sides:"duplex",price_paise:1500,pricing_basis:"per_sheet"}
-      ];
-      const {error:priceError}=await supabase.from("print_prices").insert(priceRows);
-      if(priceError) throw new Error("Shop created, but print prices need to be saved from the pricing settings: "+priceError.message);
-      setMessage("Shop and initial A4 print rates created. Opening the shop dashboard…");
+      setMessage("Shop created. Set your own print rates in the Shop Pricing section before accepting print orders.");
       router.refresh();
       window.location.reload();
     } catch(err) {setError(err instanceof Error?err.message:"Shop setup failed.");}
@@ -56,17 +48,10 @@ export default function ShopSetup() {
         <div className="field"><label htmlFor="upi-vpa">UPI ID (optional)</label><input id="upi-vpa" value={upi} onChange={e=>setUpi(e.target.value)} placeholder="shopname@bank" autoComplete="off" /></div>
         <div className="field"><label htmlFor="upi-payee">UPI payee name</label><input id="upi-payee" value={payee} onChange={e=>setPayee(e.target.value)} maxLength={100} /></div>
       </div>
-      <h2 style={{marginTop:22}}>Initial A4 print rates</h2>
-      <p className="muted">These are initial pilot defaults. A full shop pricing editor is still pending. Duplex rates are charged per sheet; single-sided rates are per page.</p>
-      <div className="grid">
-        <div className="notice">A4 B/W single-sided <strong>₹5 / page</strong></div>
-        <div className="notice">A4 colour single-sided <strong>₹9 / page</strong></div>
-        <div className="notice">A4 B/W duplex <strong>₹9 / sheet</strong></div>
-        <div className="notice">A4 colour duplex <strong>₹15 / sheet</strong></div>
-      </div>
+      <div className="notice">You will configure your own print rates after creating the shop. No default prices are applied.</div>
       {error&&<p role="alert" className="notice error">{error}</p>}
       {message&&<p role="status" className="notice success">{message}</p>}
-      <div className="actions"><button className="button" disabled={busy}>{busy?"Creating shop…":"Create shop and save rates"}</button></div>
+      <div className="actions"><button className="button" disabled={busy}>{busy?"Creating shop…":"Create shop"}</button></div>
     </form>
   </section>;
 }
