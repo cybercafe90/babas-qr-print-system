@@ -96,6 +96,14 @@ export default function ShopDashboard() {
       </div>}
       {activeShop&&<ShopQr slug={activeShop.slug} />}
       {activeShop&&<ShopPricing shopId={activeShop.id} />}
+      {activeShop&&<div className="panel" style={{marginBottom:18}}>
+        <h2>Windows printer agent</h2>
+        <p className="muted">Install the BABA QR Print Agent once on the Windows PC connected to your printer. Then return here and pair it using the one-time code below.</p>
+        <div className="actions">
+          <a className="button" href="/download/windows">Download Windows installer</a>
+          <span className="small">Windows 10 / 11 · 64-bit</span>
+        </div>
+      </div>}
       {activeShop&&<PrinterRegistration shopId={activeShop.id} />}
       {notice&&<p role="status" className="notice">{notice}</p>}
       <div className="panel" style={{marginBottom:18}}><h2>Recent print jobs</h2>{jobs.length===0?<p className="muted">No print jobs have arrived yet.</p>:<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr><th align="left">Document</th><th align="left">Status</th><th align="right">Amount</th><th align="right">Action</th></tr></thead><tbody>{jobs.map(j=><tr key={j.id}><td style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>{j.original_filename}<div className="small">{new Date(j.created_at).toLocaleString("en-IN")}</div></td><td style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>{j.status}</td><td align="right" style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>₹{(j.total_paise/100).toFixed(2)}</td><td align="right" style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>
