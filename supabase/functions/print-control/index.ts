@@ -251,7 +251,7 @@ Deno.serve(async (req) => {
       if (token.length < 40 || token.length > 128) return json({ error: "Agent authentication required" }, 401);
       const tokenHash = await sha256(token);
       const { data: device, error: deviceError } = await admin.from("printer_devices")
-        .select("id, shop_id").eq("agent_token_hash", tokenHash).eq("is_active", true).maybeSingle();
+        .select("id, shop_id, capabilities").eq("agent_token_hash", tokenHash).eq("is_active", true).maybeSingle();
       if (deviceError || !device) return json({ error: "Invalid or disabled printer agent" }, 401);
 
       if (action === "agent-poll") {
@@ -264,7 +264,7 @@ Deno.serve(async (req) => {
           await admin.from("print_jobs").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", job.id).eq("printer_device_id", device.id);
           return json({ error: "Could not create document download URL" }, 500);
         }
-        return json({ job: { ...job, download_url: signed.signedUrl } });
+        return json({ job: { ...job, download_url: signed.signedUrl, printer_capabilities: device.capabilities || {} } });
       }
       const jobId = String(body.job_id || "");
       const nextStatus = action === "agent-complete" ? "completed" : "failed";
