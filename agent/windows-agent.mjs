@@ -96,13 +96,9 @@ async function processJob(job) {
       throw new Error("Two-sided printing is not enabled for this printer. The job was not printed; ask the shop to configure duplex in Printer Setup.");
     }
 
-    const paperName = paper === "PHOTO" ? "10 x 15 cm" : paper;
-    const settings = ["fit", `paper=${paperName}`];
-    settings.push(job.color_mode === "color" ? "color" : "monochrome");
-    settings.push(job.sides === "duplex" ? "duplexlong" : "simplex");
     const copies = Math.max(1, Math.min(Number(job.copies || 1), 20));
     if (copies > 1) settings.push(`${copies}x`, "collate");
-    const args = ["--file", filePath, "--printer", printerName, "--paper", paperName, "--color", job.color_mode === "color" ? "color" : "mono", "--duplex", job.sides === "duplex" ? duplexMode : "none", "--copies", String(copies)];
+    const args = ["--file", filePath, "--printer", printerName, "--paper", paper, "--color", job.color_mode === "color" ? "color" : "mono", "--duplex", job.sides === "duplex" ? duplexMode : "none", "--copies", String(copies)];
     await runPrinter(args);
   } finally {
     await rm(folder, { recursive: true, force: true }).catch(() => {});
