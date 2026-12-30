@@ -37,7 +37,7 @@ export default function ShopPaymentSettings({
       const { error: updateError } = await getSupabase()
         .from("shops")
         .update({ upi_vpa: vpa || null, upi_payee_name: vpa ? payeeName || null : null })
-        .eq("id", shopId);
+        .eq("id", shopId).select("id").single();
       if (updateError) throw new Error(updateError.message);
       setMessage(vpa
         ? "UPI details saved. Customers will see this ID after uploading a document; verify the payee name before accepting payment."
