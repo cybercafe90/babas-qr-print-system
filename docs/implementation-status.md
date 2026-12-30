@@ -1,46 +1,52 @@
 # Implementation status
 
-## Committed on feat/qr-printing-platform
+## Development branch
 
-- Next.js App Router shell and responsive mobile-first UI.
-- Customer QR upload flow with private signed upload, server-side file verification, page counting and price calculation.
-- Customer status lookup using job ID plus private status token.
-- Customer UPI/UTR submission flow (source committed; requires the matching Edge Function deployment and SQL migration).
-- Supabase email/password staff sign-in and tenant-scoped shop dashboard.
-- Shop-side cash confirmation, manual queueing, and UPI verification controls (verification requires the migration below).
-- Admin route intentionally exposes no privileged operations until platform-admin RBAC is verified.
-- First-owner shop setup with QR generation, owner-managed pricing, UPI details, and printer setup wizard for paper sizes, colour and duplex capabilities.
-- Shop owners configure all four A4 print rates in the dashboard; onboarding applies no default prices.
-- Native Windows x64 print-engine source added under `engine/`: PDFium-based PDF rendering, JPG/PNG rendering, Windows spooler submission, installed-printer enumeration, page/copy handling, driver paper checks, colour checks, automatic-duplex capability checks, and operator-guided manual duplex. The Windows agent now passes the engine's paper identifier directly. Windows CI publishes a self-contained engine artifact. This source is not yet a verified executable until the Windows workflow passes and the Brother DCP-T226 is physically tested. PDFium package licensing/notices must ship with the installer.
-- Dedicated Supabase Edge Function source committed with token-protected job finalization, manual UPI submission, admin UPI verification RPC call, and explicit origin allowlisting.
-- SQL migration committed for atomic UPI verification and unique UTR enforcement.
-- Environment template, documentation, and CI workflow.
+All work is committed to `feat/qr-printing-platform`. PR #1 remains a draft against `main`.
 
-## Backend currently verified
+- Next.js App Router customer QR upload, private status tracking, shop login/dashboard, owner pricing, UPI/UTR and cash workflows.
+- Supabase backend uses a dedicated project in ap-south-1. The existing BABA public website and its production Supabase project are separate.
+- The Windows print engine is a self-contained .NET 8 win-x64 executable. It renders PDF/JPG/PNG internally and submits jobs to the Windows spooler.
+- The Windows installer pipeline bundles the engine, a checksum-verified Node.js 22 runtime, and the Node-based agent into one BABA setup executable. The installer and engine were successfully built in GitHub Actions run 52680857055.
+- The setup wizard discovers installed Windows printers and encrypts the 64-character agent token with Windows DPAPI for the current Windows user. The agent starts in that user's interactive session at sign-in; it is not a Windows service.
+- Manual duplex uses an operator prompt between front and reverse passes. The actual Brother DCP-T226 reload orientation has not yet been physically tested.
+- Cloudflare Workers deployment configuration uses OpenNext for the existing Next.js 15 application. A CI-only build and Wrangler dry-run are being added; no Worker has been deployed.
+- Customer print payments use manual UPI/UTR verification or cash. Existing Razorpay credentials remain reserved for shop-owner subscriptions and are not used for customer print jobs.
+- Admin route remains disabled until platform-admin RBAC is implemented and verified.
 
-- Dedicated Supabase project is active in ap-south-1.
-- Seven public business tables have RLS enabled.
-- The `print-documents` bucket is private, with shop-member read and shop-admin delete policies; signed uploads/downloads are issued by the service-side Edge Function.
-- Edge Function `print-control` is active at version 11. The newer source in this repository has **not** been deployed.
-- Printer job-claim RPC is restricted to `service_role`.
-- Cash confirmation, shop creation and manual queue SECURITY DEFINER functions require `auth.uid()` and shop-admin membership. Supabase advisors flag these as callable SECURITY DEFINER functions for authenticated users; this is intentional but requires periodic review.
-- `print_request_limits` has RLS enabled and no client policies, as intended for service-role-only rate-limit access.
-- No `pg_cron` or `pg_net` extension is installed. Automatic document-retention cleanup is not scheduled yet.
+## Dedicated Supabase environment — observed state
 
-## Release blockers
+- Project `babas-printing-system` is active and healthy in `ap-south-1`.
+- Seven public application tables have RLS enabled.
+- The `print-documents` storage bucket is private. Authenticated shop members can read documents for their shop; shop admins can delete their shop's documents.
+- The deployed `print-control` Edge Function is version 11 with `verify_jwt=false`; the function performs explicit user-token verification for staff actions, private status-token checks for customer actions, and device-token checks for agent actions. This deployed function is older than the current branch source.
+- Fifteen migrations are currently recorded in the dedicated database.
+- The two newer branch migrations for UPI verification/unique UTR and invited-owner shop creation are not applied.
+- No scheduled document-retention cleanup is configured. Expired documents are therefore not yet guaranteed to be automatically deleted.
+- The live project currently has no shop records; the first owner/shop onboarding cannot complete until the invited-owner migration is applied and the first owner is provisioned.
 
-1. Complete the one-file installer: bundle the Node runtime, agent, native print engine, configuration wizard, secure local token storage, and signed update mechanism. The current Node-based agent still requires a bundled runtime; do not require the shop owner to install Node separately.\n2. Deploy and test the new Edge Function source in the dedicated printing project.
-3. Apply and verify `20261230000100_verify_upi_payment.sql` before enabling UPI verification.
-4. Apply `20261230000200_restrict_shop_creation_to_invited_owners.sql` and provision the first owner with trusted `app_metadata.shop_owner_invited=true`.
-5. Configure a scheduled cleanup service to delete expired document objects and record deletion status; do not delete storage rows directly with SQL.
+## CI status
+
+- Windows print-engine compilation: passed.
+- Single-file Windows installer compilation and artifact upload: passed in run 52680857055.
+- Next.js typecheck, Deno Edge Function typecheck and production build: passed in run 52680857055.
+- Cloudflare OpenNext build and Wrangler dry-run: pending validation after the Cloudflare adapter was added.
+
+## Remaining release blockers
+
+1. Finish Cloudflare OpenNext build validation and configure Worker environment variables for the dedicated Supabase URL and public anon key.
+2. Review the current branch Edge Function source, deploy it to the dedicated printing project, and verify every customer, staff and agent action end-to-end.
+3. Apply the invited-owner and UPI-verification migrations to the dedicated project only after a reviewed migration plan and explicit deployment approval.
+4. Provision the first owner through trusted server-side `app_metadata.shop_owner_invited=true`; never accept this claim from browser-controlled user metadata.
+5. Implement and schedule document retention cleanup, including cancellation of abandoned jobs, storage deletion, and audit records.
 6. Complete platform-admin RBAC using a server-controlled role source.
-7. Review and test CORS with exact local/preview origins; never use wildcard origin access.
-8. Finish agent retry/recovery and safe printer capability checks; test Brother DCP-T226 manual duplex driver prompts, colour and paper handling.
-9. Extend owner pricing management to additional paper sizes and service types where enabled.
-10. Verify automatic/manual workflows, actual Brother DCP-T226 printing, duplex, colour, copy count, offline recovery and restart recovery.
-11. Add automated unit/integration tests and run a clean install, TypeScript check and production build.
-12. Complete tenant-isolation, payment, storage-retention and 10-Android-device acceptance tests.
+7. Complete a tenant-isolation, storage-policy, UTR-uniqueness and payment-state acceptance test suite.
+8. Add safe recovery for interrupted print jobs without silently duplicating paper output.
+9. Physically test the installer on the Windows 11 shop PC and Brother DCP-T226: A4 B/W, colour, copies, manual duplex/reload orientation, offline recovery, restart recovery and temporary-file cleanup.
+10. Verify and package complete third-party license notices for the resolved PDFium and Node.js binaries. The current notice file is only an inventory, not the complete license texts.
+11. Code-sign the Windows installer before broad public distribution; the current CI artifact is unsigned and may trigger Windows SmartScreen warnings.
+12. Complete pilot acceptance with ten Android devices and one shop before public multi-tenant onboarding.
 
 ## Deployment boundary
 
-No Edge Function deployment, database migration application, Cloudflare deployment, DNS change, production merge, or modification of the existing public website has been performed.
+No merge to `main`, production website change, Cloudflare Worker deployment, DNS/custom-domain change, Supabase Edge Function deployment, or application of pending database migrations has been performed. The existing `babacybercafe` Cloudflare Pages project and existing production Supabase project remain untouched.
