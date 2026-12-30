@@ -156,7 +156,7 @@ jobs:
 
   publish-pilot-installer:
     if: github.event_name == 'push' && github.ref == 'refs/heads/feat/website-controlled-printer-pairing'
-    needs: [windows-installer]
+    needs: [validate, windows-print-engine, windows-installer, cloudflare-worker-build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
