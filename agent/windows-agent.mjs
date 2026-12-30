@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 
 const configPath = process.env.PRINT_AGENT_CONFIG || join(process.env.LOCALAPPDATA || process.cwd(), "BabaPrint", "agent.json");
 const config = JSON.parse(await readFile(configPath, "utf8"));
-const endpoint = String(config.endpoint || "");
+const endpoint = "https://fmiqysvprfjasdonvvlh.supabase.co/functions/v1/print-control";
 const printerName = String(config.printerName || "");
 const printEnginePath = String(config.printEnginePath || join(process.cwd(), "BabaPrintEngine.exe"));
 const pollMs = Math.max(1500, Math.min(Number(config.pollIntervalMs || 4000), 30000));
