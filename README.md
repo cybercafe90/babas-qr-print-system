@@ -18,7 +18,7 @@ A separate multi-tenant QR document-printing platform for photocopy and CSC shop
 - Private job status lookup using an unguessable customer token.
 - Supabase Auth staff sign-in and tenant-scoped shop dashboard.
 - Admin route is intentionally disabled pending platform-admin RBAC.
-- Windows print-agent implementation is being added separately.
+- Windows print agent is designed to ship with the bundled BABA Print Engine; shop owners will not install SumatraPDF or a separate PDF utility. The engine and signed installer remain release blockers.
 
 ## Backend
 
