@@ -59,7 +59,8 @@ export default function PrinterRegistration({shopId}:{shopId:string}) {
       <h3>Features verified in Windows</h3>
       <div className="field"><label><input type="checkbox" checked={supportsColor} onChange={e=>setSupportsColor(e.target.checked)} /> Colour printing is supported</label></div>
       <div className="field"><label htmlFor="duplex-mode">Two-sided printing</label><select id="duplex-mode" value={duplexMode} onChange={e=>setDuplexMode(e.target.value)}><option value="none">Not available</option><option value="manual">Manual duplex · driver prompts for paper reload (Brother DCP-T226)</option><option value="automatic">Automatic duplex · printer turns paper itself</option></select><span className="small">Brother DCP-T226 supports manual two-sided printing, not automatic duplex. Confirm the Brother full printer driver and manual 2-sided option before accepting duplex jobs.</span></div>
-      <p className="small">Print quality and media type are controlled by the installed Windows printer driver. For normal documents, set Brother Printing Preferences to Plain Paper / Normal. For photo paper, select the matching photo media type in the driver.</p>\n      <h3>Paper sizes loaded / supported</h3>
+      <p className="small">Print quality and media type are controlled by the installed Windows printer driver. For normal documents, set Brother Printing Preferences to Plain Paper / Normal. For photo paper, select the matching photo media type in the driver.</p>
+      <h3>Paper sizes loaded / supported</h3>
       <div className="row-fields">
         <div className="field"><label><input type="checkbox" checked={supportsA4} onChange={e=>setSupportsA4(e.target.checked)} /> A4</label></div>
         <div className="field"><label><input type="checkbox" checked={supportsA5} onChange={e=>setSupportsA5(e.target.checked)} /> A5</label></div>
