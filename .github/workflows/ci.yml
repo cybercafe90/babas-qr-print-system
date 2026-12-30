@@ -117,7 +117,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NEXT_PUBLIC_SUPABASE_URL: https://fmiqysvprfjasdonvvlh.supabase.co
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-public-anon-key-not-for-deployment
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_V7ok8hkOEq3HfRUcpltXbA_SurL7yf-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -131,3 +131,24 @@ jobs:
         run: npm run cf:build
       - name: Validate Worker bundle without deploying
         run: npx wrangler deploy --dry-run && npx wrangler deploy --dry-run --config wrangler-retention.jsonc
+
+  deploy-dedicated-worker:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/qr-printing-platform'
+    needs: [validate, windows-print-engine, windows-installer, cloudflare-worker-build]
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 7581a73fca8b6e8ab005c7696112f479
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      NEXT_PUBLIC_SUPABASE_URL: https://fmiqysvprfjasdonvvlh.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_V7ok8hkOEq3HfRUcpltXbA_SurL7yf-
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Deploy dedicated QR Printing Worker and custom domain
+        run: npm run cf:deploy
