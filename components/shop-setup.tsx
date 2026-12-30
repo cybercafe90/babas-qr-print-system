@@ -57,7 +57,7 @@ export default function ShopSetup() {
         <div className="field"><label htmlFor="upi-payee">UPI payee name</label><input id="upi-payee" value={payee} onChange={e=>setPayee(e.target.value)} maxLength={100} /></div>
       </div>
       <h2 style={{marginTop:22}}>Initial A4 print rates</h2>
-      <p className="muted">These are starting values for this pilot. You can edit them later. Duplex rates are charged per sheet; single-sided rates are per page.</p>
+      <p className="muted">These are initial pilot defaults. A full shop pricing editor is still pending. Duplex rates are charged per sheet; single-sided rates are per page.</p>
       <div className="grid">
         <div className="notice">A4 B/W single-sided <strong>₹5 / page</strong></div>
         <div className="notice">A4 colour single-sided <strong>₹9 / page</strong></div>
