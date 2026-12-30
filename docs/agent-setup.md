@@ -1,39 +1,38 @@
-# Windows print agent setup (pilot draft)
+# Windows print agent setup (all-in-one installer target)
 
-This agent runs on the Windows 11 shop PC connected to the Brother DCP-T226 by USB. It polls the dedicated Supabase Edge Function, downloads a claimed job through its short-lived signed URL, submits the file to SumatraPDF, reports success/failure, and deletes its temporary download.
+The shop will install one BABA QR Print application. The installer is responsible for installing the Windows agent and our bundled print engine together. Shop owners must not install SumatraPDF, a separate PDF reader, Node.js, or another third-party print utility.
 
-## Prerequisites
+## Hardware prerequisite
 
-- Windows 10/11 with the Brother DCP-T226 driver installed and the printer tested from Windows.
-- Node.js 20 LTS or later.
-- SumatraPDF installed locally. Record the exact path to `SumatraPDF.exe`.
-- A printer device registered by an authorized shop owner/admin. The one-time agent token must be copied directly to the shop PC.
+- Windows 11 shop PC.
+- Brother DCP-T226 Windows driver installed and tested from Windows. The printer driver is required for USB hardware communication and is not a PDF utility.
+- Printer connected by USB and visible in Windows Printers & scanners.
 
-## Configure
+## Application setup
 
-1. Copy `agent/.env.example` to `agent/.env`.
-2. Set the exact printer name as it appears in Windows Printers & scanners.
-3. Set the one-time `AGENT_TOKEN` and local SumatraPDF path.
-4. Restrict the `agent/.env` file to the Windows account that runs the agent. Never email or commit the token.
-5. Start with `node agent/windows-agent.mjs`.
+The release installer will:
+1. Install the BABA QR Print Agent as a Windows background application/service.
+2. Install the bundled BABA Print Engine and its pinned PDF rendering runtime in the application directory.
+3. Register the agent startup task/service and apply restrictive file permissions to its configuration and token.
+4. Provide a guided printer selector and test-print page.
+5. Support in-app updates for the agent and print engine.
 
-## Important pilot limitations
+The local agent configuration uses PRINT_CONTROL_URL, AGENT_TOKEN, PRINTER_NAME and PRINT_ENGINE_PATH. The token is generated during authorized printer registration and must never be logged, emailed, or committed.
 
-- A successful SumatraPDF process exit means the document was submitted to the Windows print utility; it does not prove paper physically emerged from the printer.
-- The first pilot must test black-and-white, colour, single-sided, driver-managed manual duplex, multiple copies, printer-offline behaviour, and recovery after a PC restart.
-- Brother DCP-T226 supports manual two-sided printing (not automatic duplex). The owner should select Manual duplex in Printer Setup only after confirming the Brother full printer driver is installed. The agent passes a long-edge duplex request to the Windows driver; the driver's reload prompt and actual paper handling must be tested at the shop. Do not select Automatic duplex for the DCP-T226.
-- The agent currently supports PDF/JPG/PNG through SumatraPDF and uses a 120-second print-process timeout.
-- Do not use this agent with untrusted Windows accounts or a shared PC until its local service permissions and file ACLs have been reviewed.
+## Print engine contract
 
-## Recommended Brother DCP-T226 pilot profile
+The agent downloads a job to a unique temporary directory, validates the configured printer capabilities, and invokes the bundled BABA Print Engine with explicit file, printer, paper, colour, duplex and copy-count arguments. The engine must render PDF/JPG/PNG internally and submit pages through the Windows print spooler. Temporary source files are removed after processing.
 
-- Connection: USB.
-- Default paper: A4; enable A5 and 4×6 photo only when those paper stocks are loaded and tested. Do not enable A3 for this model.
-- Colour: enabled.
-- Two-sided: Manual duplex (driver-managed reload prompt), not automatic duplex.
-- Fit: fit each page to the selected paper.
-- Copies: 1 by default; the customer order controls copies, capped by the server.
-- Orientation: let the document and printer driver auto-rotate unless a specific job requires portrait or landscape.
-- Print quality and media type: configure these in Brother Printing Preferences in Windows. Use Plain Paper / Normal for ordinary A4 documents; choose the matching Inkjet/Glossy media type for photo stock. The current agent does not override the driver's quality/media setting.
+A successful spooler submission means the job was handed to Windows; it does not prove paper physically emerged. The UI must distinguish queued, submitted-to-spooler, failed and physically-confirmed states. Never report physical completion without printer telemetry or staff confirmation.
 
-Brother's official specification lists 2-sided printing as Manual and supports A4, A5 and 4×6 photo paper. The Windows manual duplex flow prints odd pages first and then asks the operator to reload the paper before printing even pages. The system must be tested with the exact installed Brother driver before the shop accepts duplex orders.
+## Brother DCP-T226 pilot profile
+
+- USB connection.
+- A4 default; A5 and 4×6 photo only after paper-feed tests. Do not enable A3.
+- Colour enabled only after Windows driver test.
+- Two-sided printing is manual driver-managed duplex, not automatic duplex. The driver must prompt the operator to reload paper; verify this with the actual installed driver before enabling customer duplex orders.
+- Print quality and media type remain controlled by Brother Printing Preferences.
+
+## Release blockers
+
+The bundled engine executable, its pinned PDF rendering runtime, signed installer, auto-update verification, crash recovery, and physical Brother acceptance tests must all be completed before the pilot. The existing prototype has been switched away from SumatraPDF, but this does not mean the replacement engine or installer is complete.
