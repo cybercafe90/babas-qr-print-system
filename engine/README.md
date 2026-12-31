@@ -16,7 +16,7 @@ Keep the PDFium package notices and license files with the installer.
     BabaPrintEngine.exe --list-printers
     BabaPrintEngine.exe --file C:\jobs\document.pdf --printer "Brother DCP-T220" --paper A4 --color mono --duplex none --copies 1
 
-Options: paper A4/A5/A3/PHOTO; color mono/color; duplex none/automatic/manual; copies 1–20. Manual duplex prints front sides, prompts the operator to reload the stack, and prints reverse sides. Verify reload orientation on the actual printer before enabling it. Brother DCP-T226 must be configured as manual duplex, never automatic.
+Options: paper A4/A5/A3/PHOTO; color mono/color; duplex none/automatic/manual; copies 1–20. Manual duplex prints front sides, prompts the operator to reload the stack, and prints reverse sides. Verify reload orientation on the actual printer before enabling it. Brother DCP-T226 must be configured as manual duplex, never automatic. Page selection is optional: use `--pages all` or a 1-based list/range such as `--pages 1-3,5`. The website validates the range against the uploaded PDF and calculates the price only from the selected pages. Images accept only `all` or `1`.
 
 ## Release limitations
 
