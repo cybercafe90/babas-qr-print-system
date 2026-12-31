@@ -16,7 +16,7 @@ export function parsePageSelection(value: unknown, pageCount: number): number[] 
   const seen = new Set<number>();
   for (const rawPart of parts) {
     const part = rawPart.trim();
-    if (!/^\\d+(?:-\\d+)?$/.test(part)) {
+    if (!/^\d+(?:-\d+)?$/.test(part)) {
       throw new Error("Use 'all' or page numbers such as 1-3,5.");
     }
 
