@@ -26,6 +26,7 @@ internal static class Program
             var color = options.GetValueOrDefault("color", "mono").ToLowerInvariant();
             var duplex = options.GetValueOrDefault("duplex", "none").ToLowerInvariant();
             var copies = ParseBoundedInt(options.GetValueOrDefault("copies", "1"), 1, 20, "copies");
+            var pageSpec = options.GetValueOrDefault("pages", "all");
             if (!File.Exists(file)) throw new FileNotFoundException("The print document does not exist.", file);
             if (new FileInfo(file).Length is < 1 or > 20 * 1024 * 1024) throw new InvalidDataException("Document must be between 1 byte and 20 MB.");
             if (color is not ("mono" or "color")) throw new ArgumentException("Color must be mono or color.");
@@ -38,20 +39,26 @@ internal static class Program
             if (duplex == "automatic" && !settings.CanDuplex) throw new InvalidOperationException("The selected printer driver does not support automatic duplex.");
 
             using var source = DocumentSource.Open(file);
+            var selectedPages = ParsePageSelection(pageSpec, source.PageIndices.Length);
             var paperSize = ResolvePaper(settings, paper);
             if (duplex == "manual")
             {
-                PrintPass(settings, source, paperSize, color == "color", copies, Duplex.Simplex, source.PageIndices.Where(i => i % 2 == 0).ToArray());
-                var answer = MessageBox.Show(
-                    "The front sides have been printed. Reload the printed stack according to the printer's paper-feed direction, then select OK to print the reverse sides. Select Cancel to stop.",
-                    "BABA'S CYBER CAFE — Manual Duplex", MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
-                if (answer != DialogResult.OK) return 3;
-                PrintPass(settings, source, paperSize, color == "color", copies, Duplex.Simplex, source.PageIndices.Where(i => i % 2 == 1).Reverse().ToArray());
+                var frontPages = selectedPages.Where((_, index) => index % 2 == 0).ToArray();
+                var backPages = selectedPages.Where((_, index) => index % 2 == 1).Reverse().ToArray();
+                PrintPass(settings, source, paperSize, color == "color", copies, Duplex.Simplex, frontPages);
+                if (backPages.Length > 0)
+                {
+                    var answer = MessageBox.Show(
+                        "The front sides have been printed. Reload the printed stack according to the printer's paper-feed direction, then select OK to print the reverse sides. Select Cancel to stop.",
+                        "BABA'S CYBER CAFE — Manual Duplex", MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
+                    if (answer != DialogResult.OK) return 3;
+                    PrintPass(settings, source, paperSize, color == "color", copies, Duplex.Simplex, backPages);
+                }
             }
             else
             {
                 PrintPass(settings, source, paperSize, color == "color", copies,
-                    duplex == "automatic" ? Duplex.Vertical : Duplex.Simplex, source.PageIndices);
+                    duplex == "automatic" ? Duplex.Vertical : Duplex.Simplex, selectedPages);
             }
             Console.WriteLine("PRINT_SUBMITTED");
             return 0;
@@ -103,6 +110,41 @@ internal static class Program
             .OrderBy(p => Math.Abs(p.Width - target.Width) + Math.Abs(p.Height - target.Height))
             .FirstOrDefault(p => Math.Abs(p.Width - target.Width) + Math.Abs(p.Height - target.Height) <= 30);
         return found ?? throw new InvalidOperationException($"The Windows driver does not expose {requested} paper. Choose a supported paper size in Printer Setup.");
+    }
+
+    private static int[] ParsePageSelection(string value, int pageCount)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Equals("all", StringComparison.OrdinalIgnoreCase))
+            return Enumerable.Range(0, pageCount).ToArray();
+        if (value.Length > 160) throw new ArgumentException("Page selection is too long.");
+
+        var parts = value.Split(',', StringSplitOptions.TrimEntries);
+        if (parts.Length > 100) throw new ArgumentException("Use no more than 100 page or range entries.");
+        var selected = new List<int>();
+        var seen = new HashSet<int>();
+
+        foreach (var part in parts)
+        {
+            var bounds = part.Split('-', StringSplitOptions.TrimEntries);
+            if (bounds.Length is < 1 or > 2 ||
+                !int.TryParse(bounds[0], NumberStyles.None, CultureInfo.InvariantCulture, out var start))
+                throw new ArgumentException("Use 'all' or page numbers such as 1-3,5.");
+            var end = start;
+            if (bounds.Length == 2 &&
+                !int.TryParse(bounds[1], NumberStyles.None, CultureInfo.InvariantCulture, out end))
+                throw new ArgumentException("Use 'all' or page numbers such as 1-3,5.");
+            if (start < 1 || end < start || end > pageCount)
+                throw new ArgumentException($"Page range '{part}' is outside this document, which has {pageCount} pages.");
+
+            for (var page = start; page <= end; page++)
+            {
+                if (!seen.Add(page)) throw new ArgumentException("Page ranges must not contain duplicate or overlapping pages.");
+                selected.Add(page - 1);
+            }
+        }
+
+        if (selected.Count == 0) throw new ArgumentException("Select at least one page to print.");
+        return selected.ToArray();
     }
 
     private static Dictionary<string, string> Parse(string[] args)
