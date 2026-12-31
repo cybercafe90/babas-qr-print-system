@@ -73,9 +73,15 @@ Deno.serve(async (req) => {
         .select("id,name,slug,is_active,upi_vpa,upi_payee_name").eq("slug", slug).eq("is_active", true).maybeSingle();
       if (shopError || !shop) return json({ error: "Shop QR is unavailable" }, 404);
       const { data: printer, error: printerError } = await admin.from("printer_devices")
-        .select("id,capabilities,is_default,created_at").eq("shop_id", shop.id).eq("is_active", true)
+        .select("id,capabilities,is_default,created_at,paired_at,last_seen_at").eq("shop_id", shop.id).eq("is_active", true)
         .order("is_default", { ascending: false }).order("created_at", { ascending: true }).limit(1).maybeSingle();
-      if (printerError || !printer) return json({ error: "This shop's printer is not registered or ready yet" }, 409);
+      if (printerError || !printer) return json({ error: "This shop's printer is not registered yet" }, 409);
+      if (!printer.paired_at) return json({ error: "This shop's printer has not been paired with its Windows agent yet." }, 409);
+      const lastHeartbeat = printer.last_seen_at ? Date.parse(printer.last_seen_at) : 0;
+      const heartbeatAge = Date.now() - lastHeartbeat;
+      if (!Number.isFinite(lastHeartbeat) || heartbeatAge > 90_000 || heartbeatAge < -30_000) {
+        return json({ error: "This shop's printer is currently offline. Please try again shortly or contact the shop." }, 409);
+      }
       const capabilities = printer.capabilities && typeof printer.capabilities === "object" ? printer.capabilities : {};
       const supportedPaperSizes = Array.isArray(capabilities.paper_sizes)
         ? capabilities.paper_sizes.map((value: unknown) => String(value).toUpperCase()) : [];
@@ -214,6 +220,34 @@ Deno.serve(async (req) => {
       return json({ payment: { id: payment.id, status: payment.status, amount_paise: payment.amount_paise } }, 201);
     }
 
+    if (action === "agent-pair") {
+      const ip = req.headers.get("cf-connecting-ip") || (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
+      const pairIpHash = await sha256("agent-pair:" + ip + serviceKey);
+      const { data: withinPairLimit, error: pairLimitError } = await admin.rpc("consume_print_upload_rate_limit", {
+        p_ip_hash: pairIpHash, p_limit: 20, p_window_seconds: 600
+      });
+      if (pairLimitError) return json({ error: "Pairing protection is temporarily unavailable. Try again later." }, 503);
+      if (withinPairLimit !== true) return json({ error: "Too many pairing attempts. Wait 10 minutes and generate a fresh code." }, 429);
+      const pairingCode = (req.headers.get("x-pairing-code") || "").trim().toLowerCase();
+      const agentToken = (req.headers.get("x-agent-token") || "").trim().toLowerCase();
+      const printerName = String(body.printer_name || "").trim();
+      if (!/^[0-9a-f]{12}$/.test(pairingCode) || !/^[0-9a-f]{64}$/.test(agentToken) || !printerName || printerName.length > 160) {
+        return json({ error: "Valid pairing code, device credential and printer name are required" }, 400);
+      }
+      const { data: printerId, error } = await admin.rpc("consume_printer_pairing_code", {
+        p_code_hash: await sha256(pairingCode),
+        p_agent_token_hash: await sha256(agentToken),
+        p_printer_name: printerName,
+      });
+      if (error || !printerId) return json({ error: "Pairing code is invalid, expired, already used, or the printer name does not match." }, 401);
+      await admin.from("print_audit_log").insert({
+        shop_id: (await admin.from("printer_devices").select("shop_id").eq("id", printerId).single()).data?.shop_id,
+        action: "printer_agent_paired",
+        details: { printer_id: printerId },
+      });
+      return json({ paired: true, printer_id: printerId });
+    }
+
     if (action === "register-printer" || action === "queue-manual" || action === "confirm-cash" || action === "verify-upi") {
       const auth = await authenticatedUser(req);
       if (!auth) return json({ error: "Authentication required" }, 401);
@@ -244,25 +278,75 @@ Deno.serve(async (req) => {
       const { data: membership, error: memberError } = await admin.from("shop_members")
         .select("role").eq("shop_id", shopId).eq("user_id", user.id).maybeSingle();
       if (memberError || !membership || !["owner", "admin"].includes(membership.role)) return json({ error: "Shop administrator permission required" }, 403);
-      const { data: existingDefault, error: defaultError } = await admin.from("printer_devices")
-        .select("id").eq("shop_id", shopId).eq("is_default", true).maybeSingle();
-      if (defaultError) return json({ error: "Could not inspect the shop's default printer" }, 503);
-      const random = new Uint8Array(32); crypto.getRandomValues(random);
-      const token = hex(random);
-      const { data: printer, error: insertError } = await admin.from("printer_devices").insert({
-        shop_id: shopId, device_name: deviceName, printer_name: printerName, connection_type: connection,
-        agent_token_hash: await sha256(token), is_active: true, is_default: !existingDefault,
-        capabilities: body.capabilities && typeof body.capabilities === "object" ? body.capabilities : {},
-      }).select("id,device_name,printer_name,connection_type").single();
-      if (insertError) return json({ error: insertError.message }, 400);
-      await admin.from("print_audit_log").insert({
-        shop_id: shopId, actor_user_id: user.id, action: "printer_registered",
-        details: { printer_id: printer.id, connection_type: connection },
+
+      const { data: existingPrinter, error: existingError } = await admin.from("printer_devices")
+        .select("id,is_active,is_default").eq("shop_id", shopId).eq("device_name", deviceName).maybeSingle();
+      if (existingError) return json({ error: "Could not inspect the existing printer registration" }, 503);
+      if (existingPrinter && !existingPrinter.is_active) {
+        return json({ error: "This printer was disabled by the platform administrator. Contact support before reconnecting it." }, 409);
+      }
+
+      const pairingBytes = new Uint8Array(6); crypto.getRandomValues(pairingBytes);
+      const pairingCode = hex(pairingBytes);
+      const placeholder = new Uint8Array(32); crypto.getRandomValues(placeholder);
+      const placeholderHash = await sha256("pending-pairing:" + pairingCode + ":" + hex(placeholder));
+      const capabilities = body.capabilities && typeof body.capabilities === "object" ? body.capabilities : {};
+      let printer: { id: string; device_name: string; printer_name: string; connection_type: string };
+      const isNewPrinter = !existingPrinter;
+
+      if (existingPrinter) {
+        const { error: oldCodesError } = await admin.from("printer_pairing_codes")
+          .delete().eq("printer_device_id", existingPrinter.id);
+        if (oldCodesError) return json({ error: "Could not invalidate previous pairing codes. Try again." }, 503);
+
+        const { data, error: updateError } = await admin.from("printer_devices")
+          .update({
+            printer_name: printerName,
+            connection_type: connection,
+            agent_token_hash: placeholderHash,
+            paired_at: null,
+            last_seen_at: null,
+            capabilities,
+          })
+          .eq("id", existingPrinter.id)
+          .eq("shop_id", shopId)
+          .select("id,device_name,printer_name,connection_type")
+          .single();
+        if (updateError || !data) return json({ error: "Could not renew this printer's pairing. Try again." }, 503);
+        printer = data;
+      } else {
+        const { data: existingDefault, error: defaultError } = await admin.from("printer_devices")
+          .select("id").eq("shop_id", shopId).eq("is_default", true).maybeSingle();
+        if (defaultError) return json({ error: "Could not inspect the shop's default printer" }, 503);
+        const { data, error: insertError } = await admin.from("printer_devices").insert({
+          shop_id: shopId, device_name: deviceName, printer_name: printerName, connection_type: connection,
+          agent_token_hash: placeholderHash, is_active: true, is_default: !existingDefault,
+          capabilities,
+        }).select("id,device_name,printer_name,connection_type").single();
+        if (insertError || !data) return json({ error: "Could not register printer. Check whether this Windows PC is already registered." }, 400);
+        printer = data;
+      }
+
+      const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+      const { error: pairingError } = await admin.from("printer_pairing_codes").insert({
+        printer_device_id: printer.id,
+        code_hash: await sha256(pairingCode),
+        expected_printer_name: printerName,
+        expires_at: expiresAt,
       });
-      return json({ printer, agent_token: token, warning: "Copy this token now. It is shown only once." }, 201);
+      if (pairingError) {
+        if (isNewPrinter) await admin.from("printer_devices").delete().eq("id", printer.id);
+        return json({ error: "Could not create secure printer pairing code." }, 503);
+      }
+      await admin.from("print_audit_log").insert({
+        shop_id: shopId, actor_user_id: user.id,
+        action: isNewPrinter ? "printer_registered" : "printer_pairing_renewed",
+        details: { printer_id: printer.id, connection_type: connection, pairing_expires_at: expiresAt },
+      });
+      return json({ printer, pairing_code: pairingCode, expires_at: expiresAt }, 201);
     }
 
-    if (action === "agent-poll" || action === "agent-complete" || action === "agent-fail") {
+    if (action === "agent-poll" || action === "agent-heartbeat" || action === "agent-complete" || action === "agent-fail") {
       const token = req.headers.get("x-agent-token") || "";
       if (token.length < 40 || token.length > 128) return json({ error: "Agent authentication required" }, 401);
       const tokenHash = await sha256(token);
@@ -270,7 +354,17 @@ Deno.serve(async (req) => {
         .select("id, shop_id, capabilities").eq("agent_token_hash", tokenHash).eq("is_active", true).maybeSingle();
       if (deviceError || !device) return json({ error: "Invalid or disabled printer agent" }, 401);
 
+      if (action === "agent-heartbeat") {
+        const { error: heartbeatError } = await admin.from("printer_devices")
+          .update({ last_seen_at: new Date().toISOString() })
+          .eq("id", device.id)
+          .eq("is_active", true);
+        if (heartbeatError) return json({ error: "Could not update printer heartbeat" }, 503);
+        return json({ heartbeat: true });
+      }
+
       if (action === "agent-poll") {
+        await admin.from("printer_devices").update({ last_seen_at: new Date().toISOString() }).eq("id", device.id);
         const { data: job, error } = await admin.rpc("claim_next_print_job", { p_token_hash: tokenHash });
         if (error) return json({ error: error.message }, 400);
         if (!job) return json({ job: null });

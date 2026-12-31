@@ -7,10 +7,10 @@ import { randomUUID } from "node:crypto";
 
 const configPath = process.env.PRINT_AGENT_CONFIG || join(process.env.LOCALAPPDATA || process.cwd(), "BabaPrint", "agent.json");
 const config = JSON.parse(await readFile(configPath, "utf8"));
-const endpoint = String(config.endpoint || "");
+const endpoint = "https://fmiqysvprfjasdonvvlh.supabase.co/functions/v1/print-control";
 const printerName = String(config.printerName || "");
 const printEnginePath = String(config.printEnginePath || join(process.cwd(), "BabaPrintEngine.exe"));
-const pollMs = Math.max(1500, Math.min(Number(config.pollIntervalMs || 4000), 30000));
+const pollMs = Math.max(1500, Math.min(Number(config.pollIntervalMs || 15000), 60000));
 const encryptedToken = String(config.encryptedToken || "");
 
 function decryptToken(value) {
@@ -65,6 +65,14 @@ async function processJob(job) {
   if (!ext) throw new Error("Unsupported document type returned by server.");
   const folder = await mkdtemp(join(tmpdir(), "baba-print-"));
   const filePath = join(folder, `${randomUUID()}${ext}`);
+  let heartbeatBusy = false;
+  const heartbeatTimer = setInterval(() => {
+    if (heartbeatBusy) return;
+    heartbeatBusy = true;
+    void callAgent("agent-heartbeat")
+      .catch(error => console.error("Printer heartbeat failed:", error instanceof Error ? error.message : "Unknown error"))
+      .finally(() => { heartbeatBusy = false; });
+  }, pollMs);
   try {
     const download = await fetch(job.download_url, { signal: AbortSignal.timeout(60000) });
     if (!download.ok) throw new Error(`Document download failed with HTTP ${download.status}.`);
@@ -86,6 +94,7 @@ async function processJob(job) {
       job.sides === "duplex" ? duplexMode : "none", "--copies", String(copies)];
     await runPrinter(args);
   } finally {
+    clearInterval(heartbeatTimer);
     await rm(folder, { recursive: true, force: true }).catch(() => {});
   }
 }

@@ -30,6 +30,6 @@ export default function TrackPage() {
       {error && <p role="alert" className="notice error">{error}</p>}
       <button className="button" disabled={busy}>{busy?"Checking…":"Check status"}</button>
     </form>
-    {result && <div className="notice success" style={{marginTop:18}}><strong className="status">{result.status.replaceAll("_"," ")}</strong><p>Pages: {result.page_count ?? "Verifying"} · Copies: {result.copies}</p><p className="price">₹{(result.total_paise/100).toFixed(2)}</p></div>}
+    {result && <div className="notice success" style={{marginTop:18}}><strong className="status">{result.status==="completed"?"Sent to printer":result.status.replaceAll("_"," ")}</strong>{result.status==="completed"&&<p className="small">The Windows print agent submitted the job to the printer spooler. Please confirm the physical printout with the shop.</p>}<p>Pages: {result.page_count ?? "Verifying"} · Copies: {result.copies}</p><p className="price">₹{(result.total_paise/100).toFixed(2)}</p></div>}
   </section>;
 }

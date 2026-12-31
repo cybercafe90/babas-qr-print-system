@@ -26,13 +26,13 @@ Source: "..\agent\start-agent.vbs"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Configure BABA QR Print"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\configure-agent.ps1"""; WorkingDir: "{app}"
+Name: "{group}\Connect BABA QR Printer"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\configure-agent.ps1"""; WorkingDir: "{app}"
 Name: "{group}\Start BABA QR Print Agent"; Filename: "wscript.exe"; Parameters: """{app}\start-agent.vbs"""; WorkingDir: "{app}"
 Name: "{userstartup}\BABA QR Print Agent"; Filename: "wscript.exe"; Parameters: """{app}\start-agent.vbs"""; WorkingDir: "{app}"
 Name: "{group}\Uninstall BABA QR Print"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\configure-agent.ps1"""; Description: "Configure this shop printer now"; Flags: postinstall skipifsilent
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\configure-agent.ps1"""; Description: "Connect this printer to your shop website now"; Flags: postinstall skipifsilent
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{localappdata}\BabaPrint"

@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/platform-admin-console]
   push:
-    branches: [feat/qr-printing-platform, feat/platform-admin-console]
+    branches: [feat/qr-printing-platform, feat/platform-admin-console, feat/website-controlled-printer-pairing]
 
 permissions:
   contents: read
@@ -133,7 +133,7 @@ jobs:
         run: npx wrangler deploy --dry-run && npx wrangler deploy --dry-run --config wrangler-retention.jsonc
 
   deploy-dedicated-worker:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/feat/qr-printing-platform' || github.ref == 'refs/heads/feat/platform-admin-console')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/feat/qr-printing-platform' || github.ref == 'refs/heads/feat/platform-admin-console' || github.ref == 'refs/heads/feat/website-controlled-printer-pairing')
     needs: [validate, windows-print-engine, windows-installer, cloudflare-worker-build]
     runs-on: ubuntu-latest
     env:
@@ -152,3 +152,31 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Deploy dedicated QR Printing Worker and custom domain
         run: npm run cf:deploy
+
+
+  publish-pilot-installer:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/unified/production-ready-2026-12-31'
+    needs: [validate, windows-print-engine, windows-installer, cloudflare-worker-build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Windows installer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: baba-qr-print-installer
+          path: dist/installer
+      - name: Publish or update public pilot installer
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: qr-printing-pilot
+          target_commitish: unified/production-ready-2026-12-31
+          name: BABA QR Printing — Pilot Installer
+          body: |
+            Public pilot installer for the BABA QR Printing system.
+
+            Download only from the BABA QR Printing shop dashboard. The installer configures the local Windows print agent; printer pairing is completed with a short-lived code generated in the website.
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: dist/installer/Baba-QR-Print-Setup-x64.exe

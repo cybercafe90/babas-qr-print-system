@@ -53,7 +53,7 @@ Deno.serve(async(req:Request)=>{
  }
  case "invite-shop-owner":{
   const email=String(b.email||"").trim().toLowerCase();if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"Enter a valid email"},400);
-  const {data,error}=await db.auth.admin.inviteUserByEmail(email,{redirectTo:ORIGIN+"/login",data:{invited_for:"shop_owner"}});
+  const {data,error}=await db.auth.admin.inviteUserByEmail(email,{redirectTo:ORIGIN+"/auth/set-password",data:{invited_for:"shop_owner"}});
   if(error||!data.user)return json({error:error?.message||"Invitation failed"},400);
   const {error:updateError}=await db.auth.admin.updateUserById(data.user.id,{app_metadata:{...(data.user.app_metadata||{}),shop_owner_invited:true}});
   if(updateError)return json({error:"Invitation created but owner permission assignment failed"},500);

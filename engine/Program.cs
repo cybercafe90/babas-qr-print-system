@@ -134,6 +134,7 @@ internal static class Program
 
 internal sealed class DocumentSource : IDisposable
 {
+    private const long MaxRenderPixels = 20_000_000;
     private readonly PdfDocument? _pdf;
     private readonly string _path;
     private readonly bool _isPdf;
@@ -160,12 +161,20 @@ internal sealed class DocumentSource : IDisposable
         if (_isPdf)
         {
             var size = _pdf!.PageSizes[pageIndex];
-            var width = Math.Clamp((int)Math.Ceiling(size.Width / 72d * dpi), 100, 5000);
-            var height = Math.Clamp((int)Math.Ceiling(size.Height / 72d * dpi), 100, 7000);
+            var requestedWidth = Math.Max(100d, size.Width / 72d * dpi);
+            var requestedHeight = Math.Max(100d, size.Height / 72d * dpi);
+            var requestedPixels = requestedWidth * requestedHeight;
+            var scale = requestedPixels > MaxRenderPixels
+                ? Math.Sqrt(MaxRenderPixels / requestedPixels)
+                : 1d;
+            var width = Math.Clamp((int)Math.Floor(requestedWidth * scale), 100, 5000);
+            var height = Math.Clamp((int)Math.Floor(requestedHeight * scale), 100, 7000);
             using var rendered = _pdf.Render(pageIndex, width, height, dpi, dpi, PdfRenderFlags.Annotations);
             return new Bitmap(rendered);
         }
         using var image = Image.FromFile(_path, useEmbeddedColorManagement: true);
+        if (image.Width < 1 || image.Height < 1 || (long)image.Width * image.Height > MaxRenderPixels)
+            throw new InvalidDataException("Image dimensions exceed the safe print limit of 20 megapixels.");
         return new Bitmap(image);
     }
 

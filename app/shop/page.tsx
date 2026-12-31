@@ -7,10 +7,12 @@ import ShopQr from "@/components/shop-qr";
 import PrinterRegistration from "@/components/printer-registration";
 import ShopSetup from "@/components/shop-setup";
 import ShopPricing from "@/components/shop-pricing";
+import ShopPaymentSettings from "@/components/shop-payment-settings";
 
-type Shop = {id:string;name:string;slug:string;print_mode:string;is_active:boolean};
+type Shop = {id:string;name:string;slug:string;print_mode:string;is_active:boolean;upi_vpa:string|null;upi_payee_name:string|null};
 type PrintJob = {id:string;original_filename:string;status:string;total_paise:number;page_count:number|null;created_at:string};
 type Payment = {id:string;job_id:string;amount_paise:number;method:string;status:string;utr:string|null;created_at:string};
+const jobStatusLabel=(status:string)=>status==="completed"?"Sent to printer":status.replaceAll("_"," ");
 
 export default function ShopDashboard() {
   const router=useRouter();
@@ -50,7 +52,7 @@ export default function ShopDashboard() {
       if(!user){router.replace("/login");return;}
       if(alive)setEmail(user.email??"");
       const {data:shopData,error:shopError}=await supabase.from("shops")
-        .select("id,name,slug,print_mode,is_active").order("created_at",{ascending:true});
+        .select("id,name,slug,print_mode,is_active,upi_vpa,upi_payee_name").order("created_at",{ascending:true});
       if(shopError){if(alive)setError(shopError.message);setLoading(false);return;}
       const active=(shopData??[]) as Shop[];
       if(alive){setShops(active);setActiveShop(active[0]??null);setError(active.length?"":"No shop is assigned to this account. Ask the platform administrator to invite you.");}
@@ -96,9 +98,19 @@ export default function ShopDashboard() {
       </div>}
       {activeShop&&<ShopQr slug={activeShop.slug} />}
       {activeShop&&<ShopPricing shopId={activeShop.id} />}
+      {activeShop&&<ShopPaymentSettings key={activeShop.id} shopId={activeShop.id} initialUpiVpa={activeShop.upi_vpa} initialPayeeName={activeShop.upi_payee_name} />}
+      {activeShop&&<div className="panel" style={{marginBottom:18}}>
+        <h2>Windows printer agent</h2>
+        <p className="muted">Install the latest BABA QR Print Agent on the Windows PC connected to your printer. After installation, return here and pair it using the one-time code below.</p>
+        <div className="actions">
+          <a className="button" href="/download/windows">Download latest Windows installer</a>
+          <span className="small">Latest pilot build · 31 Dec 2026 · Windows 10 / 11 · 64-bit</span>
+        </div>
+        <p className="small">The download is served from the official BABA QR Printing release. Reopen this dashboard download link whenever you need the latest installer.</p>
+      </div>}
       {activeShop&&<PrinterRegistration shopId={activeShop.id} />}
       {notice&&<p role="status" className="notice">{notice}</p>}
-      <div className="panel" style={{marginBottom:18}}><h2>Recent print jobs</h2>{jobs.length===0?<p className="muted">No print jobs have arrived yet.</p>:<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr><th align="left">Document</th><th align="left">Status</th><th align="right">Amount</th><th align="right">Action</th></tr></thead><tbody>{jobs.map(j=><tr key={j.id}><td style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>{j.original_filename}<div className="small">{new Date(j.created_at).toLocaleString("en-IN")}</div></td><td style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>{j.status}</td><td align="right" style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>₹{(j.total_paise/100).toFixed(2)}</td><td align="right" style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>
+      <div className="panel" style={{marginBottom:18}}><h2>Recent print jobs</h2>{jobs.length===0?<p className="muted">No print jobs have arrived yet.</p>:<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr><th align="left">Document</th><th align="left">Status</th><th align="right">Amount</th><th align="right">Action</th></tr></thead><tbody>{jobs.map(j=><tr key={j.id}><td style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>{j.original_filename}<div className="small">{new Date(j.created_at).toLocaleString("en-IN")}</div></td><td style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>{jobStatusLabel(j.status)}</td><td align="right" style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>₹{(j.total_paise/100).toFixed(2)}</td><td align="right" style={{padding:"12px 6px",borderTop:"1px solid #e5ebf2"}}>
         {j.status==="awaiting_payment"&&<button className="button secondary" disabled={!!busyAction} onClick={()=>perform("confirm-cash",{job_id:j.id})}>Confirm cash</button>}
         {j.status==="paid"&&activeShop?.print_mode==="manual"&&<button className="button" disabled={!!busyAction} onClick={()=>perform("queue-manual",{job_id:j.id})}>Queue print</button>}
       </td></tr>)}</tbody></table></div>}</div>
