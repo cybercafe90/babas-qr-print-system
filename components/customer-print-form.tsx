@@ -17,6 +17,7 @@ type CreatedJob = {
   amount: number;
   status: string;
   shopName: string;
+  selectedPageCount: number;
   upiVpa: string;
   upiPayeeName: string;
 };
@@ -29,6 +30,7 @@ export default function CustomerPrintForm({ shopSlug }: { shopSlug: string }) {
   const [color, setColor] = useState("bw");
   const [sides, setSides] = useState("single");
   const [copies, setCopies] = useState("1");
+  const [pageRange, setPageRange] = useState("all");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [utr, setUtr] = useState("");
@@ -43,6 +45,13 @@ export default function CustomerPrintForm({ shopSlug }: { shopSlug: string }) {
     if (file.size > 20 * 1024 * 1024) { setMessage("The maximum file size is 20 MB."); return; }
     if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type)) { setMessage("Only PDF, JPG and PNG files are accepted."); return; }
     if (!Number.isInteger(Number(copies)) || Number(copies) < 1 || Number(copies) > 20) { setMessage("Copies must be between 1 and 20."); return; }
+    const normalizedPageRange = pageRange.trim().toLowerCase();
+    if (!/^(?:all|[1-9]\\d*(?:-[1-9]\\d*)?(?:\\s*,\\s*[1-9]\\d*(?:-[1-9]\\d*)?)*)$/.test(normalizedPageRange)) {
+      setMessage("Use 'all' or page numbers such as 1-3,5."); return;
+    }
+    if (file.type !== "application/pdf" && normalizedPageRange !== "all" && normalizedPageRange !== "1") {
+      setMessage("Page selection is available only for PDF documents."); return;
+    }
 
     setBusy(true);
     try {
@@ -60,7 +69,8 @@ export default function CustomerPrintForm({ shopSlug }: { shopSlug: string }) {
           paper_size: paper,
           color_mode: color,
           sides,
-          copies: Number(copies)
+          copies: Number(copies),
+          page_range: normalizedPageRange
         })
       });
       const created = await response.json() as JobResponse;
@@ -97,10 +107,11 @@ export default function CustomerPrintForm({ shopSlug }: { shopSlug: string }) {
         amount: Number(finalized.job.total_paise) / 100,
         status: finalized.job.status,
         shopName: created.shop?.name ?? shopSlug,
+        selectedPageCount: Number(finalized.job.selected_page_count ?? 1),
         upiVpa: created.shop?.upi_vpa ?? "",
         upiPayeeName: created.shop?.upi_payee_name ?? ""
       });
-      setMessage("Your document was uploaded and its page count and price were verified.");
+      setMessage("Your document, selected pages and price were verified by the shop server.");
       setFile(null);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Something went wrong. Please contact the shop.");
@@ -143,7 +154,7 @@ export default function CustomerPrintForm({ shopSlug }: { shopSlug: string }) {
         <h1 className="page-title">Your document is ready</h1>
         <p className="muted">Keep your private status token. It is required to check your job later.</p>
         <div className="price">₹{job.amount.toFixed(2)}</div>
-        <p className="small">Server-verified amount · Job ID: {job.id}</p>
+        <p className="small">Server-verified amount · {job.selectedPageCount} selected page(s) · Job ID: {job.id}</p>
         <div className="field"><label htmlFor="job-token">Private job status token</label><input id="job-token" readOnly value={job.token} onFocus={(e)=>e.currentTarget.select()} /></div>
         <div className="actions">
           <button className="button secondary" type="button" onClick={()=>navigator.clipboard.writeText(job.token)}>Copy status token</button>
@@ -191,6 +202,11 @@ export default function CustomerPrintForm({ shopSlug }: { shopSlug: string }) {
         <div className="row-fields">
           <div className="field"><label htmlFor="sides">Print sides</label><select id="sides" value={sides} onChange={(e)=>setSides(e.target.value)}><option value="single">Single-sided</option><option value="duplex">Both sides (duplex)</option></select></div>
           <div className="field"><label htmlFor="copies">Copies (1–20)</label><input id="copies" type="number" min="1" max="20" value={copies} onChange={(e)=>setCopies(e.target.value)} required /></div>
+        </div>
+        <div className="field">
+          <label htmlFor="page-range">PDF pages</label>
+          <input id="page-range" value={pageRange} onChange={(e)=>setPageRange(e.target.value)} maxLength={160} placeholder="all or 1-3,5" autoComplete="off" />
+          <p className="small">Enter all pages or a selection such as 1-3,5. The server checks the range against the actual PDF before calculating the price. Images use all.</p>
         </div>
         <div className="notice">The final amount is calculated by the shop server after it verifies the uploaded file. No customer payment is collected during upload.</div>
         {message && <p role="status" className="notice error">{message}</p>}
