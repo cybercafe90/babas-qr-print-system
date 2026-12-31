@@ -29,7 +29,7 @@ The agent configuration is stored under `%LOCALAPPDATA%\BabaPrint\agent.json`. I
 
 The installed file layout is deliberately fixed: `node.exe` and `BabaPrintEngine.exe` are in the installation root, while the JavaScript agent is `agent\\windows-agent.mjs`. The `.mjs` extension is required for Node.js ES-module loading. Do not rename it to `.js` or add spaces to the engine filename. The Start-menu launcher checks these files and the paired-device configuration before starting, and displays a repair instruction if a component is missing.
 
-The agent downloads each private print job to a unique temporary directory, validates paper, colour, duplex and copy-count settings, then invokes the bundled print engine. Temporary source files are removed after processing. The engine limits rendered pages/images to 20 megapixels.
+The agent downloads each private print job to a unique temporary directory, validates paper, colour, duplex, copy-count and selected-page settings, then invokes the bundled print engine. PDF customers can print all pages or a validated selection such as `1-3,5`; the server calculates the price from the selected pages and the engine independently checks the selection. Temporary source files are removed after processing. The engine limits rendered pages/images to 20 megapixels.
 
 A successful Windows spooler submission means the job was handed to Windows; it does not prove paper physically emerged. The portal therefore displays **Sent to printer**. Staff should confirm the physical output before handing it to the customer.
 
