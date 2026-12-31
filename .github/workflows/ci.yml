@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, feat/platform-admin-console]
   push:
-    branches: [feat/qr-printing-platform, feat/platform-admin-console, feat/website-controlled-printer-pairing]
+    branches: [feat/qr-printing-platform, feat/platform-admin-console, feat/website-controlled-printer-pairing, unified/production-ready-2026-12-31]
 
 permissions:
   contents: read
@@ -159,7 +159,7 @@ jobs:
 
 
   publish-pilot-installer:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/website-controlled-printer-pairing'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/feat/website-controlled-printer-pairing' || github.ref == 'refs/heads/unified/production-ready-2026-12-31')
     needs: [validate, windows-print-engine, windows-installer, cloudflare-worker-build]
     runs-on: ubuntu-latest
     permissions:
@@ -174,7 +174,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: qr-printing-pilot
-          target_commitish: feat/website-controlled-printer-pairing
+          target_commitish: ${{ github.ref_name }}
           name: BABA QR Printing — Pilot Installer
           body: |
             Public pilot installer for the BABA QR Printing system.
