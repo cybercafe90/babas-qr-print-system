@@ -1,14 +1,25 @@
-import { assertEquals, assertThrows } from "jsr:@std/assert";
 import { parsePageSelection } from "./page-selection.ts";
 
+function assertEqual(actual: number[], expected: number[]) {
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new Error(`Expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`);
+  }
+}
+
+function assertThrows(run: () => unknown) {
+  let threw = false;
+  try { run(); } catch { threw = true; }
+  if (!threw) throw new Error("Expected the page selection to be rejected.");
+}
+
 Deno.test("all selects every page in document order", () => {
-  assertEquals(parsePageSelection("all", 4), [1, 2, 3, 4]);
-  assertEquals(parsePageSelection("", 2), [1, 2]);
+  assertEqual(parsePageSelection("all", 4), [1, 2, 3, 4]);
+  assertEqual(parsePageSelection("", 2), [1, 2]);
 });
 
 Deno.test("ranges and individual pages are expanded in requested order", () => {
-  assertEquals(parsePageSelection("1-3,5,7-8", 8), [1, 2, 3, 5, 7, 8]);
-  assertEquals(parsePageSelection("5,1-2", 5), [5, 1, 2]);
+  assertEqual(parsePageSelection("1-3,5,7-8", 8), [1, 2, 3, 5, 7, 8]);
+  assertEqual(parsePageSelection("5,1-2", 5), [5, 1, 2]);
 });
 
 Deno.test("rejects malformed, duplicate, reversed and out-of-range pages", () => {
