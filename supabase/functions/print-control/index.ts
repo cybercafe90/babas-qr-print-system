@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { PDFDocument } from "https://esm.sh/pdf-lib@1.17.1";
+import { parsePageSelection } from "../_shared/page-selection.ts";
 
 const DEFAULT_ALLOWED_ORIGINS = ["https://print.babacybercafe.in"];
 const allowedOrigins = new Set(
@@ -56,8 +57,8 @@ Deno.serve(async (req) => {
       const filename = String(body.filename || "").trim();
       const mime = String(body.mime_type || "");
       const size = Number(body.file_size);
-      const pages = 1;
       const copies = Number(body.copies ?? 1);
+      const pageRange = String(body.page_range ?? "all").trim().toLowerCase();
       const paper = String(body.paper_size || "A4");
       const color = String(body.color_mode || "bw");
       const sides = String(body.sides || "single");
@@ -67,6 +68,12 @@ Deno.serve(async (req) => {
       if (!filename || filename.length > 180 || !["application/pdf","image/jpeg","image/png"].includes(mime)) return json({ error: "Only PDF, JPG and PNG files are accepted" }, 400);
       if (!Number.isInteger(size) || size < 1 || size > 20 * 1024 * 1024) return json({ error: "File must be 20 MB or smaller" }, 400);
       if (!Number.isInteger(copies) || copies < 1 || copies > 20) return json({ error: "Invalid copy count" }, 400);
+      if (pageRange.length > 160 || !/^(?:all|[1-9]\d*(?:-[1-9]\d*)?(?:\s*,\s*[1-9]\d*(?:-[1-9]\d*)?)*)$/.test(pageRange)) {
+        return json({ error: "Use 'all' or page numbers such as 1-3,5." }, 400);
+      }
+      if (mime !== "application/pdf" && pageRange !== "all" && pageRange !== "1") {
+        return json({ error: "Page selection is available only for PDF documents." }, 400);
+      }
       if (!["A4","A3","A5","PHOTO"].includes(paper) || !["bw","color"].includes(color) || !["single","duplex"].includes(sides)) return json({ error: "Unsupported print options" }, 400);
 
       const { data: shop, error: shopError } = await admin.from("shops")
@@ -113,7 +120,7 @@ Deno.serve(async (req) => {
         customer_status_token_hash: statusTokenHash,
         original_filename: filename, storage_path: storagePath, mime_type: mime, page_count: null, copies,
         paper_size: paper, color_mode: color, sides, total_paise: total, status: "uploaded",
-        print_options: { paper_size: paper, color_mode: color, sides, copies, claimed_file_size: size },
+        print_options: { paper_size: paper, color_mode: color, sides, copies, requested_page_range: pageRange, claimed_file_size: size },
       }).select("id,shop_id,total_paise,status,created_at").single();
       if (insertError) {
         await admin.storage.from("print-documents").remove([storagePath]);
@@ -147,7 +154,7 @@ Deno.serve(async (req) => {
       }
       const tokenHash = await sha256(statusToken);
       const { data: job, error: jobError } = await admin.from("print_jobs")
-        .select("id,shop_id,storage_path,mime_type,copies,paper_size,color_mode,sides,status")
+        .select("id,shop_id,storage_path,mime_type,copies,paper_size,color_mode,sides,status,print_options")
         .eq("id", jobId).eq("customer_status_token_hash", tokenHash)
         .eq("status", "uploaded").maybeSingle();
       if (jobError || !job) return json({ error: "Uploaded job not found or already finalized" }, 404);
@@ -169,20 +176,32 @@ Deno.serve(async (req) => {
         }
       }
       if (!Number.isInteger(pages) || pages < 1 || pages > 500) return json({ error: "PDF must contain between 1 and 500 pages" }, 400);
+      let selectedPages: number[];
+      try {
+        selectedPages = parsePageSelection(job.print_options?.requested_page_range, pages);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : "Invalid page selection.";
+        await admin.from("print_jobs").update({ status: "failed", updated_at: new Date().toISOString() })
+          .eq("id", jobId).eq("status", "uploaded");
+        await admin.storage.from("print-documents").remove([job.storage_path]);
+        await admin.from("print_audit_log").insert({ shop_id: job.shop_id, job_id: jobId, action: "page_selection_rejected", details: { reason } });
+        return json({ error: reason + " Please upload the document again with a valid page range." }, 400);
+      }
+      const selectedPageCount = selectedPages.length;
       const { data: price, error: priceError } = await admin.from("print_prices")
         .select("price_paise,pricing_basis").eq("shop_id", job.shop_id).eq("paper_size", job.paper_size)
         .eq("color_mode", job.color_mode).eq("sides", job.sides).maybeSingle();
       if (priceError || !price) return json({ error: "Shop pricing is unavailable for this option" }, 400);
-      const billableUnits = price.pricing_basis === "per_sheet" ? Math.ceil(pages / 2) : pages;
+      const billableUnits = price.pricing_basis === "per_sheet" ? Math.ceil(selectedPageCount / 2) : selectedPageCount;
       const total = Number(price.price_paise) * billableUnits * Number(job.copies);
       if (!Number.isSafeInteger(total) || total < 1 || total > 5000000) return json({ error: "Calculated amount is outside allowed limits" }, 400);
       const { data: updated, error: updateError } = await admin.from("print_jobs")
         .update({ page_count: pages, total_paise: total, status: "awaiting_payment", updated_at: new Date().toISOString(),
-          print_options: { verified_page_count: pages, paper_size: job.paper_size, color_mode: job.color_mode, sides: job.sides, copies: job.copies } })
+          print_options: { verified_page_count: pages, requested_page_range: job.print_options?.requested_page_range ?? "all", selected_pages: selectedPages, selected_page_count: selectedPageCount, paper_size: job.paper_size, color_mode: job.color_mode, sides: job.sides, copies: job.copies } })
         .eq("id", jobId).eq("status", "uploaded")
         .select("id,shop_id,total_paise,page_count,copies,status,created_at").maybeSingle();
       if (updateError || !updated) return json({ error: "Could not finalize print job" }, 500);
-      return json({ job: updated });
+      return json({ job: { ...updated, selected_page_count: selectedPageCount } });
     }
 
     if (action === "submit-upi") {
