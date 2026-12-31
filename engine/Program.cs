@@ -44,7 +44,9 @@ internal static class Program
             if (duplex == "manual")
             {
                 var frontPages = selectedPages.Where((_, index) => index % 2 == 0).ToArray();
-                var backPages = selectedPages.Where((_, index) => index % 2 == 1).Reverse().ToArray();
+                var backPageList = selectedPages.Where((_, index) => index % 2 == 1).Reverse().ToList();
+                if (selectedPages.Length > 1 && selectedPages.Length % 2 == 1) backPageList.Insert(0, -1);
+                var backPages = backPageList.ToArray();
                 PrintPass(settings, source, paperSize, color == "color", copies, Duplex.Simplex, frontPages);
                 if (backPages.Length > 0)
                 {
@@ -85,14 +87,21 @@ internal static class Program
         document.PrintPage += (_, e) =>
         {
             var pageIndex = pages[cursor++];
-            using var rendered = source.Render(pageIndex, 200);
-            var bounds = e.MarginBounds;
-            var scale = Math.Min((double)bounds.Width / rendered.Width, (double)bounds.Height / rendered.Height);
-            var width = (int)Math.Round(rendered.Width * scale);
-            var height = (int)Math.Round(rendered.Height * scale);
-            var destination = new Rectangle(bounds.Left + (bounds.Width - width) / 2,
-                bounds.Top + (bounds.Height - height) / 2, width, height);
-            e.Graphics.DrawImage(rendered, destination);
+            if (pageIndex < 0)
+            {
+                e.Graphics.Clear(Color.White);
+            }
+            else
+            {
+                using var rendered = source.Render(pageIndex, 200);
+                var bounds = e.MarginBounds;
+                var scale = Math.Min((double)bounds.Width / rendered.Width, (double)bounds.Height / rendered.Height);
+                var width = (int)Math.Round(rendered.Width * scale);
+                var height = (int)Math.Round(rendered.Height * scale);
+                var destination = new Rectangle(bounds.Left + (bounds.Width - width) / 2,
+                    bounds.Top + (bounds.Height - height) / 2, width, height);
+                e.Graphics.DrawImage(rendered, destination);
+            }
             e.HasMorePages = cursor < pages.Length;
         };
         document.Print();
