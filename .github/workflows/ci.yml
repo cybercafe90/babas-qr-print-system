@@ -31,6 +31,8 @@ jobs:
         run: deno check --no-lock supabase/functions/print-control/index.ts supabase/functions/print-cleanup/index.ts supabase/functions/admin-control/index.ts
       - name: Windows agent and retention worker syntax validation
         run: node --check agent/windows-agent.mjs && node --check workers/retention.js
+      - name: Verify bundled Windows printer package layout
+        run: npm run test:packaging
       - name: Production build
         run: npm run build
 
