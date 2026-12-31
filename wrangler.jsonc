@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "babas-qr-print-system",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "upload_source_maps": true,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": true, "head_sampling_rate": 0.1, "persist": true },
+    "traces": { "enabled": true, "head_sampling_rate": 0.1, "persist": true }
+  }
+}
