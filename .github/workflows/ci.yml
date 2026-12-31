@@ -29,6 +29,8 @@ jobs:
           deno-version: v2.x
       - name: Type-check Supabase Edge Functions with Deno
         run: deno check --no-lock supabase/functions/print-control/index.ts supabase/functions/print-cleanup/index.ts supabase/functions/admin-control/index.ts
+      - name: Test server-side PDF page selection
+        run: deno test --no-check supabase/functions/_shared/page-selection_test.ts
       - name: Windows agent and retention worker syntax validation
         run: node --check agent/windows-agent.mjs && node --check workers/retention.js
       - name: Verify bundled Windows printer package layout
