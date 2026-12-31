@@ -46,7 +46,7 @@ export default function CustomerPrintForm({ shopSlug }: { shopSlug: string }) {
     if (!["application/pdf", "image/jpeg", "image/png"].includes(file.type)) { setMessage("Only PDF, JPG and PNG files are accepted."); return; }
     if (!Number.isInteger(Number(copies)) || Number(copies) < 1 || Number(copies) > 20) { setMessage("Copies must be between 1 and 20."); return; }
     const normalizedPageRange = pageRange.trim().toLowerCase();
-    if (!/^(?:all|[1-9]\\d*(?:-[1-9]\\d*)?(?:\\s*,\\s*[1-9]\\d*(?:-[1-9]\\d*)?)*)$/.test(normalizedPageRange)) {
+    if (!/^(?:all|[1-9]\d*(?:-[1-9]\d*)?(?:\s*,\s*[1-9]\d*(?:-[1-9]\d*)?)*)$/.test(normalizedPageRange)) {
       setMessage("Use 'all' or page numbers such as 1-3,5."); return;
     }
     if (file.type !== "application/pdf" && normalizedPageRange !== "all" && normalizedPageRange !== "1") {
