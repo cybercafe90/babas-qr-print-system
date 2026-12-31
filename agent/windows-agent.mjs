@@ -89,9 +89,15 @@ async function processJob(job) {
     if (job.sides === "duplex" && duplexMode === "none") throw new Error("Two-sided printing is not enabled for this printer.");
     const copies = Number(job.copies || 1);
     if (!Number.isInteger(copies) || copies < 1 || copies > 20) throw new Error("The server returned an invalid copy count.");
+    const printOptions = job.print_options && typeof job.print_options === "object" ? job.print_options : {};
+    const selectedPages = Array.isArray(printOptions.selected_pages) ? printOptions.selected_pages.map(Number) : [];
+    if (selectedPages.some(page => !Number.isInteger(page) || page < 1 || page > 500)) {
+      throw new Error("The server returned an invalid PDF page selection.");
+    }
+    const pageSelection = selectedPages.length ? selectedPages.join(",") : "all";
     const args = ["--file", filePath, "--printer", printerName, "--paper", paper, "--color",
       job.color_mode === "color" ? "color" : "mono", "--duplex",
-      job.sides === "duplex" ? duplexMode : "none", "--copies", String(copies)];
+      job.sides === "duplex" ? duplexMode : "none", "--copies", String(copies), "--pages", pageSelection];
     await runPrinter(args);
   } finally {
     clearInterval(heartbeatTimer);
