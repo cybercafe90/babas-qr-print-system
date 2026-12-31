@@ -101,11 +101,12 @@ export default function ShopDashboard() {
       {activeShop&&<ShopPaymentSettings key={activeShop.id} shopId={activeShop.id} initialUpiVpa={activeShop.upi_vpa} initialPayeeName={activeShop.upi_payee_name} />}
       {activeShop&&<div className="panel" style={{marginBottom:18}}>
         <h2>Windows printer agent</h2>
-        <p className="muted">Install the BABA QR Print Agent once on the Windows PC connected to your printer. Then return here and pair it using the one-time code below.</p>
+        <p className="muted">Install the latest BABA QR Print Agent on the Windows PC connected to your printer. After installation, return here and pair it using the one-time code below.</p>
         <div className="actions">
-          <a className="button" href="/download/windows">Download Windows installer</a>
-          <span className="small">Windows 10 / 11 · 64-bit</span>
+          <a className="button" href="/download/windows">Download latest Windows installer</a>
+          <span className="small">Latest pilot build · 31 Dec 2026 · Windows 10 / 11 · 64-bit</span>
         </div>
+        <p className="small">The download is served from the official BABA QR Printing release. Reopen this dashboard download link whenever you need the latest installer.</p>
       </div>}
       {activeShop&&<PrinterRegistration shopId={activeShop.id} />}
       {notice&&<p role="status" className="notice">{notice}</p>}
