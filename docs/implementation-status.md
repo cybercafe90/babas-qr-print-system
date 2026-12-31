@@ -12,6 +12,11 @@ Last reviewed: 2026-12-30 — audit and reliability pass
 - QR changes remain on `feat/website-controlled-printer-pairing`; PR #3 is not merged to `main`.
 - The latest audit code is validated and deployed by GitHub Actions run #261. All validation, Windows print engine, installer build, pilot release publication and dedicated Worker deployment jobs succeeded.
 
+## Shop dashboard installer release
+
+- The shop dashboard's `/download/windows` action redirects to the stable `qr-printing-pilot` GitHub release asset.
+- The unified production-ready branch is the source for publishing the pilot installer. The legacy branch is prevented from overwriting this release.
+
 ## Live service state
 
 - Dedicated Edge Functions: `print-control` version 17, `admin-control` version 2 and `print-cleanup` version 3. They use `verify_jwt=false` with explicit custom authentication.
