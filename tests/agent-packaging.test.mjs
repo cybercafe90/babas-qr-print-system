@@ -22,9 +22,9 @@ test("installer, startup shortcut and setup script use one canonical file layout
   assert.match(startup, /BabaPrintEngine\.exe/i);
   assert.match(setup, /BabaPrintEngine\.exe/i);
   assert.match(agent, /BabaPrintEngine\.exe/i);
-  assert.match(project, /<AssemblyName>BabaPrintEngine<\\/AssemblyName>/i);
-  assert.match(project, /<SelfContained>true<\\/SelfContained>/i);
-  assert.match(project, /<PublishSingleFile>true<\\/PublishSingleFile>/i);
+  assert.ok(project.includes("<AssemblyName>BabaPrintEngine</AssemblyName>"));
+  assert.ok(project.includes("<SelfContained>true</SelfContained>"));
+  assert.ok(project.includes("<PublishSingleFile>true</PublishSingleFile>"));
 });
 
 test("the shipped print stack does not depend on a separately installed PDF application", async () => {
